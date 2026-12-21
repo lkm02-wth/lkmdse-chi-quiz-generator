@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>墨卷 · 文言範文小測生成器 — 聖公會林裘謀中學</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Serif TC & Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: '#FAF8F3',
+                        ink: '#1E3A4C',
+                        'ink-light': '#2C5168',
+                        'ink-dark': '#142733',
+                        vermilion: '#B83B2E',
+                        'vermilion-light': '#D14B3D',
+                        bamboo: '#2D6A4F',
+                        ochre: '#B68D40',
+                        warmgray: '#E5DFD3',
+                    },
+                    fontFamily: {
+                        serif: ['"Noto Serif TC"', 'PMingLiU', 'MingLiU', 'Georgia', 'serif'],
+                        sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FAF8F3;
+            color: #262626;
+            font-family: 'Noto Sans TC', system-ui, sans-serif;
+            background-image: radial-gradient(#E5DFD3 0.75px, transparent 0.75px);
+            background-size: 24px 24px;
+        }
+        .seal-badge {
+            background-color: #B83B2E;
+            color: #FAF8F3;
+            font-family: 'Noto Serif TC', serif;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35), 0 2px 6px rgba(184,59,46,0.22);
+            border-radius: 5px;
+        }
+        .quote-block {
+            background-color: #F4F0E6;
+            border-left: 4px solid #B83B2E;
+            font-family: 'Noto Serif TC', serif;
+        }
+        .paper-sheet {
+            background: #FFFFFF;
+            box-shadow: 0 6px 28px rgba(30, 58, 76, 0.08), 0 1px 4px rgba(0, 0, 0, 0.06);
+            font-family: 'Noto Serif TC', 'PMingLiU', 'MingLiU', serif;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.28s ease-out forwards; }
+
+        /* 列印樣式：純黑白 A4，隱藏導覽列與設定介面 */
+        #print-container { display: none; }
+        @media print {
+            @page { size: A4 portrait; margin: 16mm 18mm; }
+            body { background: #FFFFFF !important; background-image: none !important; color: #000000 !important; }
+            #app-shell, #preset-modal, #toast-container, #confirm-modal { display: none !important; }
+            #print-container { display: block !important; width: 100%; color: #000 !important; font-family: 'PMingLiU', 'Noto Serif TC', serif; }
+            .print-q-block { page-break-inside: avoid; break-inside: avoid; margin-bottom: 14pt; }
+            .print-page-break { page-break-before: always; break-before: page; }
+            table { border-collapse: collapse; width: 100%; }
+            th, td { border: 0.75pt solid #000; padding: 5pt 6pt; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 主應用程式外殼 -->
+    <div id="app-shell" class="flex-1 flex flex-col">
+        <!-- 頂部固定導覽列 -->
+        <header class="sticky top-0 z-40 bg-paper/95 backdrop-blur-md border-b border-warmgray shadow-sm">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                <button onclick="switchTab('config')" class="flex items-center gap-3 text-left group focus:outline-none">
+                    <div class="seal-badge w-9 h-9 flex items-center justify-center text-xl font-bold select-none group-hover:bg-vermilion-light transition">
+                        墨
+                    </div>
+                    <div>
+                        <h1 class="font-serif font-bold text-lg sm:text-xl text-ink tracking-wide leading-tight">墨卷 · 文言範文小測生成器</h1>
+                        <p class="text-[11px] text-stone-500 hidden sm:block">聖公會林裘謀中學 ｜ HKDSE 卷一甲部 · 十二篇指定文言範文</p>
+                    </div>
+                </button>
+
+                <nav class="flex items-center gap-1 sm:gap-1.5">
+                    <button id="nav-config" onclick="switchTab('config')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white transition">① 試卷配置</button>
+                    <button id="nav-preview" onclick="openPreviewTab()" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-stone-700 hover:bg-warmgray/60 transition">② 試卷預覽</button>
+                    <button id="nav-quiz" onclick="switchTab('quiz')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-stone-700 hover:bg-warmgray/60 transition">③ 互動小測</button>
+                    <button id="nav-history" onclick="switchTab('history')" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-stone-700 hover:bg-warmgray/60 transition relative">
+                        <span>紀錄/錯題</span>
+                        <span id="review-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-vermilion text-white text-[10px] font-bold flex items-center justify-center">0</span>
+                    </button>
+                    <button onclick="openPresetModal()" class="ml-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-warmgray bg-white/80 text-stone-500 hover:text-ink hover:border-ink/40 transition hidden md:inline-flex items-center gap-1" title="低調收納歷史樣本參考">
+                        <span>試卷預設庫（參考）</span>
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <!-- 主內容容器 -->
+        <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+            <!-- ================= 分頁 1：試卷配置與生成 ================= -->
+            <section id="view-config" class="animate-fade-in space-y-6">
+
+                <!-- 步驟一：勾選指定文言範文 -->
+                <div id="step-passages" class="bg-white rounded-2xl border border-warmgray shadow-sm p-5 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-warmgray pb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-full bg-ink text-white text-xs font-bold flex items-center justify-center">1</span>
+                            <div>
+                                <h2 class="font-serif font-bold text-lg text-ink">勾選指定文言範文（僅限甲部）</h2>
+                                <p class="text-xs text-stone-500">已選 <span id="cfg-passage-count" class="font-bold text-vermilion">2</span> 篇 ｜ 出卷與 Word 匯出將嚴格只從已勾選篇章抽題</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="selectPassagesByGroup('all')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-warmgray bg-paper hover:bg-warmgray/60 text-stone-700 transition">全選</button>
+                            <button type="button" onclick="selectPassagesByGroup('clear')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-warmgray bg-white hover:bg-stone-100 text-stone-500 transition">清除</button>
+                            <button type="button" onclick="selectPassagesByGroup('先秦散文')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-ink/25 bg-ink/5 hover:bg-ink/10 text-ink transition">先秦散文</button>
+                            <button type="button" onclick="selectPassagesByGroup('漢唐散文')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-ink/25 bg-ink/5 hover:bg-ink/10 text-ink transition">漢唐散文</button>
+                            <button type="button" onclick="selectPassagesByGroup('宋代散文')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-ink/25 bg-ink/5 hover:bg-ink/10 text-ink transition">宋代散文</button>
+                            <button type="button" onclick="selectPassagesByGroup('詩詞')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-ink/25 bg-ink/5 hover:bg-ink/10 text-ink transition">詩詞</button>
+                        </div>
+                    </div>
+
+                    <div id="passages-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                        <!-- JS 動態渲染 12 篇範文 Checkbox 卡片 -->
+                    </div>
+                </div>
+
+                <!-- 步驟二：勾選題型與設定分數 -->
+                <div class="bg-white rounded-2xl border border-warmgray shadow-sm p-5 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-warmgray pb-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-7 h-7 rounded-full bg-ink text-white text-xs font-bold flex items-center justify-center">2</span>
+                            <div>
+                                <h2 class="font-serif font-bold text-lg text-ink">勾選題型與設定分數</h2>
+                                <p class="text-xs text-stone-500">可逐項微調題數與每題分數，或一鍵按目標總分自動配分</p>
+                            </div>
+                        </div>
+
+                        <!-- 目標總分設定列 -->
+                        <div class="flex flex-wrap items-center gap-1.5 bg-paper px-3 py-2 rounded-xl border border-warmgray">
+                            <span class="text-xs font-semibold text-stone-600 mr-1">目標總分：</span>
+                            <button type="button" onclick="setTargetScore(15)" class="px-2 py-1 rounded-md text-xs font-medium border border-warmgray bg-white hover:border-ink transition">15分</button>
+                            <button type="button" onclick="setTargetScore(20)" class="px-2 py-1 rounded-md text-xs font-medium border border-warmgray bg-white hover:border-ink transition">20分</button>
+                            <button type="button" onclick="setTargetScore(30)" class="px-2 py-1 rounded-md text-xs font-medium border border-warmgray bg-white hover:border-ink transition">30分</button>
+                            <button type="button" onclick="setTargetScore(40)" class="px-2 py-1 rounded-md text-xs font-medium border border-warmgray bg-white hover:border-ink transition">40分</button>
+                            <button type="button" onclick="setTargetScore(50)" class="px-2 py-1 rounded-md text-xs font-medium border border-warmgray bg-white hover:border-ink transition">50分</button>
+                            <input id="target-score-input" type="number" min="1" max="100" value="30" class="w-14 px-2 py-1 rounded-md border border-warmgray bg-white text-xs font-bold text-center text-ink outline-none focus:border-ink">
+                            <button type="button" onclick="autoDistributeScores()" class="px-3 py-1 rounded-md bg-ochre hover:bg-ochre/90 text-white text-xs font-bold transition shadow-sm">
+                                按目標總分自動配分
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="question-types-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <!-- JS 動態渲染 8 類標準 HKDSE 甲部題型卡片 -->
+                    </div>
+
+                    <!-- 即時統計橫列 -->
+                    <div class="rounded-xl bg-ink/[0.04] border border-ink/20 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-sm font-medium text-ink flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span>已選範文 <strong id="stat-p-count" class="text-vermilion font-bold">2</strong> 篇</span>
+                            <span class="text-stone-300">｜</span>
+                            <span>已選題型 <strong id="stat-t-count" class="text-ink font-bold">4</strong> 類</span>
+                            <span class="text-stone-300">｜</span>
+                            <span>共 <strong id="stat-q-count" class="text-ink font-bold">0</strong> 大題</span>
+                            <span class="text-stone-300">｜</span>
+                            <span>試卷總分 <strong id="stat-total-marks" class="text-vermilion font-bold text-base">0</strong> 分</span>
+                        </div>
+                        <span class="text-[11px] text-bamboo font-semibold">✓ 已鎖定：無考生須知 · 僅甲部 · 附評分參考</span>
+                    </div>
+
+                    <!-- 試卷標題與進階選項（預設收合） -->
+                    <details class="border border-warmgray rounded-xl bg-paper/50 overflow-hidden">
+                        <summary class="px-4 py-3 text-sm font-semibold text-stone-700 cursor-pointer hover:bg-warmgray/40 flex items-center justify-between select-none">
+                            <span>⚙️ 試卷標題與進階選項（已預設為聖公會林裘謀中學格式）</span>
+                            <span class="text-xs text-stone-400">點擊展開／收合</span>
+                        </summary>
+                        <div class="p-4 border-t border-warmgray bg-white space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">學校名稱（第 1 行）</label>
+                                    <input id="opt-school" type="text" value="聖公會林裘謀中學" oninput="markConfigDirty()" class="w-full px-3 py-2 rounded-lg border border-warmgray bg-paper/40 text-sm font-serif focus:bg-white focus:border-ink outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">試卷標題（第 2 行）</label>
+                                    <input id="opt-title" type="text" value="中國語文　試卷一　閱讀能力 文言範文　試題答題簿" oninput="markConfigDirty()" class="w-full px-3 py-2 rounded-lg border border-warmgray bg-paper/40 text-sm font-serif focus:bg-white focus:border-ink outline-none">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-semibold text-stone-600 mb-1">學生資料行（第 3 行）</label>
+                                    <input id="opt-student-line" type="text" value="姓名：______________ 班別：___________（     ）" oninput="markConfigDirty()" class="w-full px-3 py-2 rounded-lg border border-warmgray bg-paper/40 text-sm font-serif focus:bg-white focus:border-ink outline-none">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-stone-700">
+                                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-warmgray bg-paper/40 cursor-pointer">
+                                    <input id="opt-no-instructions" type="checkbox" checked class="w-4 h-4 accent-ink">
+                                    <span>移除考生須知、條碼框及考生編號</span>
+                                </label>
+                                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-warmgray bg-paper/40 cursor-pointer">
+                                    <input id="opt-part-a-only" type="checkbox" checked class="w-4 h-4 accent-ink">
+                                    <span>僅保留甲部（不含乙部）</span>
+                                </label>
+                                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-warmgray bg-paper/40 cursor-pointer">
+                                    <input id="opt-include-marking" type="checkbox" checked class="w-4 h-4 accent-ink">
+                                    <span>Word 檔尾分頁附上評分參考</span>
+                                </label>
+                                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-warmgray bg-paper/40 cursor-pointer">
+                                    <input id="opt-ai-fallback" type="checkbox" checked class="w-4 h-4 accent-ink">
+                                    <span>內建題庫不足時啟用 Gemini API 補題</span>
+                                </label>
+                                <label class="flex items-center gap-2 p-2.5 rounded-lg border border-warmgray bg-paper/40 cursor-pointer sm:col-span-2">
+                                    <input id="opt-force-ai" type="checkbox" class="w-4 h-4 accent-vermilion">
+                                    <span>強制使用 AI 生成全新題目（預設關閉，確保一鍵匯出零延遲）</span>
+                                </label>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- 主 CTA 動作按鈕列 -->
+                <div class="bg-white rounded-2xl border border-warmgray shadow-sm p-5 flex flex-wrap items-center justify-center gap-3">
+                    <button type="button" onclick="handleOneClickExportWord()" class="px-6 py-3.5 rounded-xl bg-vermilion hover:bg-vermilion-light text-white font-serif font-bold text-base sm:text-lg tracking-wide shadow-md hover:shadow-lg transition transform active:scale-[0.98] flex items-center gap-2">
+                        <span>📄</span>
+                        <span>一鍵匯出 Word（含評分參考）</span>
+                    </button>
+                    <button type="button" onclick="generateAndPreview()" class="px-5 py-3.5 rounded-xl bg-ink hover:bg-ink-light text-white font-semibold text-sm sm:text-base shadow-sm transition flex items-center gap-2">
+                        <span>👁</span>
+                        <span>生成並預覽試卷</span>
+                    </button>
+                    <button type="button" onclick="reshufflePaper()" class="px-4 py-3.5 rounded-xl border border-ink/30 text-ink hover:bg-ink/5 font-medium text-sm transition flex items-center gap-1.5">
+                        <span>🔀</span>
+                        <span>換一組題目</span>
+                    </button>
+                    <button type="button" onclick="startInteractiveQuiz()" class="px-4 py-3.5 rounded-xl border border-bamboo text-bamboo hover:bg-bamboo hover:text-white font-medium text-sm transition flex items-center gap-1.5">
+                        <span>✍️</span>
+                        <span>進入互動小測</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ================= 分頁 2：A4 試卷與評分參考預覽 ================= -->
+            <section id="view-preview" class="hidden animate-fade-in space-y-5">
+                <div class="bg-white rounded-2xl border border-warmgray shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="text-sm">
+                        <span class="font-serif font-bold text-ink">試卷預覽</span>
+                        <span id="preview-meta-summary" class="ml-2 text-xs text-stone-500"></span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="handleOneClickExportWord()" class="px-4 py-2 rounded-xl bg-vermilion hover:bg-vermilion-light text-white text-xs sm:text-sm font-bold shadow-sm transition">📄 一鍵匯出 Word（含評分參考）</button>
+                        <button type="button" onclick="printCurrentPaper()" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-ink-light text-white text-xs sm:text-sm font-medium transition">列印紙本 / PDF</button>
+                        <button type="button" onclick="copyCurrentPaperText()" class="px-3.5 py-2 rounded-xl border border-warmgray text-stone-700 hover:bg-paper text-xs sm:text-sm font-medium transition">複製純文字</button>
+                        <button type="button" onclick="reshufflePaper(true)" class="px-3.5 py-2 rounded-xl border border-ink/30 text-ink hover:bg-ink/5 text-xs sm:text-sm font-medium transition">換一組題目</button>
+                        <button type="button" onclick="switchTab('config')" class="px-3 py-2 rounded-xl border border-warmgray text-stone-500 hover:text-ink text-xs font-medium transition">返回修改勾選</button>
+                    </div>
+                </div>
+
+                <!-- 模擬 A4 問題卷 -->
+                <div id="preview-paper-sheet" class="paper-sheet rounded-xl p-7 sm:p-12 max-w-[820px] mx-auto text-stone-900">
+                    <!-- JS 動態渲染 -->
+                </div>
+
+                <!-- 模擬 A4 評分參考 -->
+                <div id="preview-marking-sheet" class="paper-sheet rounded-xl p-7 sm:p-12 max-w-[820px] mx-auto text-stone-900">
+                    <!-- JS 動態渲染 -->
+                </div>
+            </section>
+
+            <!-- ================= 分頁 3：互動小測與批改 ================= -->
+            <section id="view-quiz" class="hidden animate-fade-in space-y-5">
+                <div class="bg-white rounded-2xl border border-warmgray shadow-sm p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-serif font-bold text-lg text-ink">互動小測與批改（甲部）</h2>
+                        <p id="quiz-scope-desc" class="text-xs text-stone-500"></p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="quiz-timer-display" class="px-3 py-1 rounded-full bg-paper border border-warmgray font-mono font-bold text-sm text-ink">15:00</span>
+                        <button id="quiz-timer-btn" onclick="toggleQuizTimer()" class="px-3 py-1.5 rounded-lg border border-warmgray text-xs font-medium text-stone-700 hover:bg-paper transition">開始計時</button>
+                        <button onclick="gradeInteractiveQuiz()" class="px-4 py-2 rounded-xl bg-vermilion hover:bg-vermilion-light text-white text-xs sm:text-sm font-bold transition">交卷並批改</button>
+                        <button onclick="startInteractiveQuiz()" class="px-3 py-2 rounded-xl border border-warmgray text-stone-600 hover:bg-paper text-xs font-medium transition">重置</button>
+                    </div>
+                </div>
+
+                <!-- 成績結算卡片（交卷後顯示） -->
+                <div id="quiz-result-card" class="hidden bg-white rounded-2xl border-2 border-ink shadow-sm p-6 flex flex-col sm:flex-row items-center gap-6">
+                    <div class="relative w-32 h-32 shrink-0">
+                        <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+                            <circle cx="60" cy="60" r="52" stroke="#E5DFD3" stroke-width="10" fill="none" />
+                            <circle id="quiz-result-ring" cx="60" cy="60" r="52" stroke="#2D6A4F" stroke-width="10" stroke-linecap="round" fill="none" stroke-dasharray="326.72" stroke-dashoffset="326.72" class="transition-all duration-700" />
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span id="quiz-result-pct" class="font-serif font-bold text-2xl text-ink">0%</span>
+                            <span id="quiz-result-score" class="text-[11px] text-stone-500">0/0 分</span>
+                        </div>
+                    </div>
+                    <div class="flex-1 text-center sm:text-left space-y-2">
+                        <h3 class="font-serif font-bold text-xl text-ink">作答完成！已自動儲存至練習紀錄</h3>
+                        <p id="quiz-result-detail" class="text-sm text-stone-600"></p>
+                        <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
+                            <button onclick="handleOneClickExportWord()" class="px-3.5 py-2 rounded-lg bg-vermilion text-white text-xs font-semibold hover:bg-vermilion-light transition">匯出本份試卷 Word</button>
+                            <button onclick="switchTab('history')" class="px-3.5 py-2 rounded-lg border border-ink text-ink text-xs font-semibold hover:bg-ink/5 transition">查看紀錄與錯題</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="quiz-questions-container" class="space-y-4">
+                    <!-- JS 動態渲染互動題目 -->
+                </div>
+            </section>
+
+            <!-- ================= 分頁 4：練習紀錄與錯題溫習本 ================= -->
+            <section id="view-history" class="hidden animate-fade-in space-y-6">
+                <div class="bg-white rounded-2xl border border-warmgray shadow-sm overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-warmgray flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="font-serif font-bold text-lg text-ink">練習紀錄</h2>
+                        <button onclick="clearHistory()" class="text-xs text-vermilion hover:underline">清空紀錄</button>
+                    </div>
+                    <div id="history-list" class="divide-y divide-warmgray/70"></div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-warmgray shadow-sm p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-warmgray pb-3">
+                        <div>
+                            <h2 class="font-serif font-bold text-lg text-ink">錯題溫習本</h2>
+                            <p class="text-xs text-stone-500">自動收集答錯的選擇題與判斷題，可一鍵重練並匯出 Word</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="exportWrongBookToWord()" class="px-3.5 py-2 rounded-xl bg-vermilion text-white text-xs font-bold hover:bg-vermilion-light transition">匯出錯題 Word（含答案）</button>
+                            <button onclick="clearWrongBook()" class="px-3 py-2 rounded-xl border border-warmgray text-stone-500 text-xs hover:bg-paper transition">清空錯題</button>
+                        </div>
+                    </div>
+                    <div id="wrong-book-list" class="space-y-3"></div>
+                </div>
+            </section>
+
+        </main>
+
+        <footer class="border-t border-warmgray bg-paper py-4 text-center text-xs text-stone-500">
+            墨卷 · 文言範文小測生成器 ｜ 聖公會林裘謀中學 ｜ HKDSE 卷一甲部指定閱讀篇章出卷與溫習工具
+        </footer>
+    </div>
+
+    <!-- 次要彈窗：試卷預設庫（參考） -->
+    <div id="preset-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-warmgray space-y-4 animate-fade-in">
+            <div class="flex items-center justify-between border-b border-warmgray pb-3">
+                <div>
+                    <h3 class="font-serif font-bold text-lg text-ink">試卷預設庫（參考）</h3>
+                    <p class="text-xs text-vermilion font-medium mt-0.5">※ 此為歷史樣本參考；主畫面一鍵匯出 Word 永遠以你上方勾選之範文、分數、題型為準。</p>
+                </div>
+                <button onclick="closePresetModal()" class="text-stone-400 hover:text-stone-800 text-2xl leading-none">&times;</button>
+            </div>
+            <div class="space-y-3">
+                <button onclick="applyPresetQuickConfig(['lunyu','xiaoyao','lianpo','shishuo','yuwo','ci','yueyang'], 30); closePresetModal();" class="w-full text-left p-4 rounded-xl border border-warmgray bg-paper/50 hover:border-ink transition space-y-1">
+                    <div class="font-serif font-bold text-sm text-ink">參考配置：2018 樣本試卷甲部涵蓋篇目（30 分）</div>
+                    <p class="text-xs text-stone-500">自動為您在上方勾選《論仁、論孝、論君子》、《逍遙遊》、《廉頗藺相如列傳》、《師說》、《魚我所欲也》、《詞三首》、《岳陽樓記》，並自動配分至 30 分。</p>
+                </button>
+                <button onclick="applyPresetQuickConfig('all', 40); closePresetModal();" class="w-full text-left p-4 rounded-xl border border-warmgray bg-paper/50 hover:border-ink transition space-y-1">
+                    <div class="font-serif font-bold text-sm text-ink">參考配置：十二篇範文綜合評估卷（40 分）</div>
+                    <p class="text-xs text-stone-500">勾選全部 12 篇範文，並自動配分至 40 分。</p>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知容器 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none max-w-md"></div>
+
+    <!-- 列印專用容器 -->
+    <div id="print-container"></div>
+
+    <script>
+        /* =====================================================================
+           1. 十二篇指定文言範文與 8 類標準 HKDSE 甲部題型定義
+           ===================================================================== */
+        const PASSAGES = [
+            { id: 'lunyu', name: '論仁、論孝、論君子', author: '論語', group: '先秦散文' },
+            { id: 'yuwo', name: '魚我所欲也', author: '孟子', group: '先秦散文' },
+            { id: 'xiaoyao', name: '逍遙遊（節錄）', author: '莊子', group: '先秦散文' },
+            { id: 'quanxue', name: '勸學（節錄）', author: '荀子', group: '先秦散文' },
+            { id: 'lianpo', name: '廉頗藺相如列傳（節錄）', author: '司馬遷', group: '漢唐散文' },
+            { id: 'chushibiao', name: '出師表', author: '諸葛亮', group: '漢唐散文' },
+            { id: 'shishuo', name: '師說', author: '韓愈', group: '漢唐散文' },
+            { id: 'xishan', name: '始得西山宴遊記', author: '柳宗元', group: '漢唐散文' },
+            { id: 'yueyang', name: '岳陽樓記', author: '范仲淹', group: '宋代散文' },
+            { id: 'liuguo', name: '六國論', author: '蘇洵', group: '宋代散文' },
+            { id: 'tangshi', name: '唐詩三首', author: '王維／李白／杜甫', group: '詩詞' },
+            { id: 'ci', name: '詞三首', author: '蘇軾／李清照／辛棄疾', group: '詩詞' }
+        ];
+
+        const QUESTION_TYPES = [
+            { id: 'vocab', label: '字詞解釋', desc: '粗體字釋義；每小題 1 分，可合併為 (i)–(n)', defaultEnabled: true, defaultCount: 5, defaultMarks: 1, isSubItemUnit: true, weight: 5 },
+            { id: 'translation', label: '句子語譯', desc: '譯為白話文；每題預設 3 分', defaultEnabled: false, defaultCount: 1, defaultMarks: 3, weight: 3 },
+            { id: 'mcq', label: '多項選擇題', desc: 'A/B/C/D 單選；每題預設 2 分', defaultEnabled: true, defaultCount: 3, defaultMarks: 2, weight: 4 },
+            { id: 'judge', label: '判斷陳述', desc: '正確／錯誤／無從判斷表格；每小題 1 分', defaultEnabled: false, defaultCount: 2, defaultMarks: 1, isSubItemUnit: true, weight: 2 },
+            { id: 'table', label: '表格填寫／內容歸納', desc: '對比或特色歸納表；每題預設 4 分', defaultEnabled: true, defaultCount: 1, defaultMarks: 4, weight: 4 },
+            { id: 'short', label: '短答／寫作與修辭手法', desc: '指出手法並略加說明；每題預設 3 分', defaultEnabled: false, defaultCount: 1, defaultMarks: 3, weight: 3 },
+            { id: 'long', label: '長答／主旨與個人看法', desc: '開放論述；每題預設 6 分', defaultEnabled: true, defaultCount: 1, defaultMarks: 6, weight: 6 },
+            { id: 'quote', label: '名句背默填空', desc: '原文默寫填空；每題預設 2 分', defaultEnabled: false, defaultCount: 2, defaultMarks: 2, weight: 3 }
+        ];
+
+        /* =====================================================================
+           2. 內建高品質全 12 篇甲部題庫（涵蓋全部 8 類題型，共 120+ 題點）
+           ===================================================================== */
+        const BANK = {
+            vocab: [
+                { p: 'lunyu', word: '病', text: '君子<b><u>病</u></b>無能焉，不病人之不己知也。', ans: '憂慮／擔心／引以為患' },
+                { p: 'lunyu', word: '約', text: '不仁者，不可以久處<b><u>約</u></b>，不可以長處樂。', ans: '貧困／窮困的處境' },
+                { p: 'lunyu', word: '違', text: '無<b><u>違</u></b>。生，事之以禮；死，葬之以禮。', ans: '違背／背離（指合乎禮節）' },
+                { p: 'lunyu', word: '戚戚', text: '君子坦蕩蕩，小人長<b><u>戚戚</u></b>。', ans: '憂懼／局促不安／憂愁' },
+                { p: 'yuwo', word: '得', text: '所識窮乏者<b><u>得</u></b>我與？', ans: '通「德」，感激／恩惠' },
+                { p: 'yuwo', word: '苟', text: '故不為<b><u>苟</u></b>得也。', ans: '苟且／隨便／不正當' },
+                { p: 'yuwo', word: '鄉', text: '<b><u>鄉</u></b>為身死而不受，今為宮室之美為之。', ans: '通「嚮」，從前／昔日' },
+                { p: 'yuwo', word: '辯', text: '萬鍾則不<b><u>辯</u></b>禮義而受之。', ans: '通「辨」，分辨／辨別' },
+                { p: 'xiaoyao', word: '鬻', text: '今一朝而<b><u>鬻</u></b>技百金，請與之。', ans: '賣／售賣' },
+                { p: 'xiaoyao', word: '龜', text: '能不<b><u>龜</u></b>手之藥者，世世以洴澼絖為事。', ans: '通「皸」，皮膚因寒冷而乾裂' },
+                { p: 'xiaoyao', word: '拙', text: '則夫子猶有蓬之心也夫！……夫子固<b><u>拙</u></b>於用大矣。', ans: '笨拙／不善於' },
+                { p: 'xiaoyao', word: '中', text: '其大本擁腫而不<b><u>中</u></b>繩墨。', ans: '合乎／符合' },
+                { p: 'quanxue', word: '輮', text: '木直中繩，<b><u>輮</u></b>以為輪，其曲中規。', ans: '用火烤使木條彎曲' },
+                { p: 'quanxue', word: '假', text: '君子生非異也，善<b><u>假</u></b>於物也。', ans: '借助／利用' },
+                { p: 'quanxue', word: '鍥', text: '<b><u>鍥</u></b>而不舍，金石可鏤。', ans: '雕刻' },
+                { p: 'quanxue', word: '已', text: '君子曰：學不可以<b><u>已</u></b>。', ans: '停止' },
+                { p: 'lianpo', word: '竊', text: '臣嘗有罪，<b><u>竊</u></b>計欲亡走燕。', ans: '私下／暗中' },
+                { p: 'lianpo', word: '賤', text: '且相如素<b><u>賤</u></b>人，吾羞，不忍為之下。', ans: '地位卑微／低賤' },
+                { p: 'lianpo', word: '引', text: '相如每朝時，常稱病……望見廉頗，相如<b><u>引</u></b>車避匿。', ans: '掉轉／拉（引車避匿：拉轉車子避開）' },
+                { p: 'lianpo', word: '奉', text: '臣願<b><u>奉</u></b>璧往使。', ans: '雙手捧著／進獻' },
+                { p: 'chushibiao', word: '崩', text: '先帝創業未半，而中道<b><u>崩</u></b>殂。', ans: '帝王死亡' },
+                { p: 'chushibiao', word: '秋', text: '今天下三分，益州疲弊，此誠危急存亡之<b><u>秋</u></b>也。', ans: '關鍵時刻／時期' },
+                { p: 'chushibiao', word: '菲薄', text: '不宜妄自<b><u>菲薄</u></b>，引喻失義。', ans: '輕視／看輕／小看' },
+                { p: 'chushibiao', word: '開張', text: '誠宜<b><u>開張</u></b>聖聽，以光先帝遺德。', ans: '擴大／廣開' },
+                { p: 'shishuo', word: '之', text: '愛其子，擇師而教<b><u>之</u></b>。', ans: '代詞，指代「他的兒子／孩子」' },
+                { p: 'shishuo', word: '師', text: '吾從而<b><u>師</u></b>之。', ans: '意動用法，以……為師／向他學習' },
+                { p: 'shishuo', word: '巫', text: '<b><u>巫</u></b>醫樂師百工之人，不恥相師。', ans: '以替人祈禱治病為業的巫祝／巫師' },
+                { p: 'shishuo', word: '受', text: '師者，所以傳道、<b><u>受</u></b>業、解惑也。', ans: '通「授」，傳授' },
+                { p: 'xishan', word: '僇', text: '自余為<b><u>僇</u></b>人，居是州，恆惴慄。', ans: '罪人／遭貶斥受辱的人' },
+                { p: 'xishan', word: '迤邐', text: '緣染溪，斫榛莽，焚茅茷，窮山之高而止……<b><u>迤邐</u></b>而下。', ans: '連綿不斷／曲折延伸' },
+                { p: 'xishan', word: '箕踞', text: '<b><u>箕踞</u></b>而遨，則凡數州之土壤，皆在衽席之下。', ans: '伸開兩腿像簸箕般坐著' },
+                { p: 'xishan', word: '惴慄', text: '居是州，恆<b><u>惴慄</u></b>。', ans: '恐懼／憂懼不安' },
+                { p: 'yueyang', word: '謫', text: '滕子京<b><u>謫</u></b>守巴陵郡。', ans: '貶官／降職外放' },
+                { p: 'yueyang', word: '勝', text: '予觀夫巴陵<b><u>勝</u></b>狀，在洞庭一湖。', ans: '美好／優美' },
+                { p: 'yueyang', word: '摧', text: '薄暮冥冥，虎嘯猿啼……檣傾楫<b><u>摧</u></b>。', ans: '折斷／毀壞' },
+                { p: 'yueyang', word: '微', text: '噫！<b><u>微</u></b>斯人，吾誰與歸！', ans: '如果沒有' },
+                { p: 'liuguo', word: '蔽', text: '六國破滅，非兵不利，戰不善，<b><u>弊（蔽）</u></b>在賂秦。', ans: '弊病／癥結' },
+                { p: 'liuguo', word: '暴', text: '思厥先祖父，<b><u>暴</u></b>霜露，斬荊棘。', ans: '冒著／暴露於' },
+                { p: 'liuguo', word: '判', text: '是故燕雖小國而後亡……故略而<b><u>判</u></b>之（勝敗之數，存亡之理）。', ans: '區別／決定／判定' },
+                { p: 'liuguo', word: '彌', text: '奉之<b><u>彌</u></b>繁，侵之愈急。', ans: '更加／越發' },
+                { p: 'tangshi', word: '喧', text: '竹<b><u>喧</u></b>歸浣女，蓮動下漁舟。（《山居秋暝》）', ans: '喧鬧／歡笑說話的聲音' },
+                { p: 'tangshi', word: '歇', text: '隨意春芳<b><u>歇</u></b>，王孫自可留。（《山居秋暝》）', ans: '凋謝／盡' },
+                { p: 'tangshi', word: '邈', text: '花近高樓傷客心，萬方多難此登臨……錦江春色來天地，玉壘浮雲變古今。', ans: '高遠／變化（浮雲變古今）' },
+                { p: 'ci', word: '檣櫓', text: '談笑間、<b><u>檣櫓</u></b>灰飛煙滅。（《念奴嬌・赤壁懷古》）', ans: '借代戰船（檣：桅杆；櫓：槳）' },
+                { p: 'ci', word: '酹', text: '人生如夢，一尊還<b><u>酹</u></b>江月。（《念奴嬌・赤壁懷古》）', ans: '以酒灑地祭奠' },
+                { p: 'ci', word: '闌珊', text: '那人卻在，燈火<b><u>闌珊</u></b>處。（《青玉案・元夕》）', ans: '稀疏／零落將盡' }
+            ],
+            translation: [
+                { p: 'lunyu', q: '不義而富且貴，於我如浮雲。', ans: '用不合道義的手段得來的富貴，對我來說就像天上的浮雲一樣（不屑一顧／輕微短暫）。', points: '「不義」（不合道義）1分；「於我」（對我來說）1分；「如浮雲」（像浮雲般）1分。' },
+                { p: 'yuwo', q: '生，亦我所欲也，義，亦我所欲也；二者不可得兼，舍生而取義者也。', ans: '生命是我所喜愛的，道義也是我所喜愛的；如果兩者不能同時得到，我就捨棄生命而選取道義。', points: '「所欲」（所喜愛的／渴求的）1分；「得兼」（同時得到）1分；「舍生取義」文意通順1分。' },
+                { p: 'xiaoyao', q: '今一朝而鬻技百金，請與之。', ans: '如今賣出這個藥方一下子就能換得百金，請讓我把藥方賣給他吧。', points: '「一朝」（一下子／一天之間）1分；「鬻技」（賣出藥方／技藝）1分；「請與之」（請賣給他）1分。' },
+                { p: 'quanxue', q: '君子生非異也，善假於物也。', ans: '君子的天性（資質）和一般人沒有分別，只是善於借助外物罷了。', points: '「生」（通「性」，天性）1分；「非異」（沒有不同）1分；「善假於物」（善於借助外物）1分。' },
+                { p: 'lianpo', q: '吾所以為此者，以先國家之急而後私仇也。', ans: '我之所以這樣做，是因為把國家的急難放在前面，把個人的恩怨放在後面啊。', points: '「所以為此」（這樣做的原因）1分；「先……後……」（以……為先／後）1分；語句通順1分。' },
+                { p: 'chushibiao', q: '親賢臣，遠小人，此先漢所以興隆也。', ans: '親近賢能的大臣，疏遠卑鄙的小人，這就是前漢興盛昌隆的原因。', points: '「親」「遠」（形容詞作動詞）1分；「所以」（……的原因）1分；整體通順1分。' },
+                { p: 'shishuo', q: '無貴無賤，無長無少，道之所存，師之所存也。', ans: '不論地位高貴或卑賤，不論年紀長或幼，道理存在的地方，就是老師存在的地方。', points: '「無……無……」（不論……）1分；「道之所存」（道理所在）1分；「師之所存」（老師所在）1分。' },
+                { p: 'xishan', q: '然後知吾嚮之未始遊，遊於是乎始。', ans: '這樣之後我才知道自己從前未曾真正遊覽過，真正的遊覽是從這次登上西山才開始的。', points: '「嚮」（從前／往日）1分；「未始」（未曾）1分；「於是乎始」（從這裡開始）1分。' },
+                { p: 'yueyang', q: '乃重修岳陽樓，增其舊制，刻唐賢今人詩賦於其上。', ans: '於是重新修葺岳陽樓，擴建它原來的規模，並把唐代賢人和當代名人的詩賦刻在樓上。', points: '「乃」（於是）1分；「增其舊制」（擴建原有規模）1分；「刻……於其上」倒裝句順譯1分。' },
+                { p: 'liuguo', q: '以地事秦，猶抱薪救火，薪不盡，火不滅。', ans: '用土地去侍奉（賄賂）秦國，就像抱著柴草去救火一樣，柴草不燒完，火就不會熄滅。', points: '「事秦」（侍奉秦國）1分；「猶抱薪救火」（像抱著柴救火）1分；語句通順1分。' },
+                { p: 'tangshi', q: '花近高樓傷客心，萬方多難此登臨。（《登樓》）', ans: '繁花開近高樓，反而使作客他鄉的我感到傷心；在天下處處多災多難的時候，我登上此樓眺望。', points: '「傷客心」（使作客他鄉的詩人傷心）1分；「萬方多難」（天下多難）1分；整體通順1分。' },
+                { p: 'ci', q: '眾裏尋他千百度，驀然回首，那人卻在，燈火闌珊處。（《青玉案・元夕》）', ans: '在人海之中千百次尋找他，突然回過頭來，那個人卻站在燈火稀疏零落的地方。', points: '「千百度」（千百次）1分；「驀然」（突然）1分；「燈火闌珊處」（燈火稀疏處）1分。' }
+            ],
+            mcq: [
+                { p: 'lunyu', q: '孔子言「克己復禮為仁」，旨在強調行仁的關鍵在於：', opts: ['A. 獲得他人稱讚', 'B. 嚴格約束自己，使言行合乎禮制', 'C. 獨善其身，不理世事', 'D. 追求富貴榮華'], ans: 'B', exp: '「克己復禮」指克制私慾，恢復周禮，說明行仁的主動權在於自己修養。' },
+                { p: 'lunyu', q: '下列哪一項最符合《論語》中「君子」與「小人」的區別？', opts: ['A. 君子長戚戚，小人坦蕩蕩', 'B. 君子求諸人，小人求諸己', 'C. 君子成人之美，小人反是', 'D. 君子重利，小人重義'], ans: 'C', exp: '《論語》指「君子成人之美，不成人之惡。小人反是」。' },
+                { p: 'yuwo', q: '孟子舉「一簞食，一豆羹」與「嗟來之食」的例子，主要想證明：', opts: ['A. 貧窮的人最容易犯罪', 'B. 人皆有羞惡之心（本心），連乞人亦重視尊嚴', 'C. 施捨應先給予富貴之人', 'D. 古代糧食極度短缺'], ans: 'B', exp: '瀕死之人仍拒受侮辱性施捨，證明羞惡之心（義）是人與生俱來的本心。' },
+                { p: 'yuwo', q: '「萬鍾於我何加焉！」一句表達了孟子對不義高官厚祿的甚麼態度？', opts: ['A. 羨慕嚮往', 'B. 猶豫不決', 'C. 嗤之以鼻、堅決拒絕', 'D. 視乎數目多寡'], ans: 'C', exp: '「何加焉」即「有甚麼益處呢」，反問句強化對不義之祿的不屑。' },
+                { p: 'xiaoyao', q: '莊子認為惠子為何會認為五石之瓠「無用」？', opts: ['A. 大葫蘆已經腐爛', 'B. 惠子受世俗「盛水作瓢」的固定用途束縛，拙於用大', 'C. 葫蘆太重無法搬動', 'D. 莊子拒絕分享藥方'], ans: 'B', exp: '莊子批評惠子「拙於用大」，未能轉換思維以之為腰舟浮游江湖。' },
+                { p: 'quanxue', q: '荀子以「青出於藍，而青於藍」為喻，旨在說明：', opts: ['A. 天然染料容易褪色', 'B. 透過學習與反省，人可以不斷提升並超越原本水平', 'C. 老師一定不如學生', 'D. 學習只限於年輕人'], ans: 'B', exp: '藉藍草提煉青色更勝藍草，喻學習使人進步超越自我。' },
+                { p: 'quanxue', q: '《勸學》中「蚓」與「蟹」的對比，最主要說明學習必須：', opts: ['A. 善於利用工具', 'B. 專心致志，不可浮躁', 'C. 結交良師益友', 'D. 體力強健'], ans: 'B', exp: '蚓「用心一也」，蟹「用心躁也」，鮮明對比強調專一。' },
+                { p: 'lianpo', q: '藺相如「望見廉頗，引車避匿」，其根本原因是：', opts: ['A. 畏懼廉頗武藝高強', 'B. 自知出身卑微不敢得罪', 'C. 先國家之急而後私仇，免秦國有機可乘', 'D. 趙王命令相如忍讓'], ans: 'C', exp: '相如深知「兩虎共鬥，其勢不俱生」，強秦不敢犯趙皆因將相協和。' },
+                { p: 'lianpo', q: '廉頗最後「肉袒負荊」謝罪，反映他具有怎樣的性格特質？', opts: ['A. 虛偽做作', 'B. 懦弱怕事', 'C. 知錯能改、坦蕩光明', 'D. 固執己見'], ans: 'C', exp: '廉頗一旦明白相如苦心便即誠摯謝罪，足見其胸襟光明磊落。' },
+                { p: 'chushibiao', q: '諸葛亮在《出師表》中提出的三項治國建議不包括：', opts: ['A. 廣開言路', 'B. 嚴明賞罰', 'C. 親賢遠佞', 'D. 廢除兵役'], ans: 'D', exp: '三大建議為「開張聖聽（廣開言路）」、「賞罰嚴明」、「親賢臣，遠小人」。' },
+                { p: 'chushibiao', q: '「臨表涕零，不知所言」主要流露出諸葛亮怎樣的情感？', opts: ['A. 對後主深感憤怒', 'B. 對先帝的感恩與對蜀漢未來深切的忠誠牽掛', 'C. 害怕出征失敗受罰', 'D. 打算辭官隱居'], ans: 'B', exp: '詞句極寫老臣臨行北伐前忠心耿耿、百感交集之情。' },
+                { p: 'shishuo', q: '韓愈認為「句讀之不知，惑之不解，或師焉，或不焉」是怎樣的行為？', opts: ['A. 明智之舉', 'B. 小學而大遺，本末倒置', 'C. 尊師重道', 'D. 謙虛好學'], ans: 'B', exp: '為小事（句讀）請老師，對大事（解惑）卻不肯從師，韓愈直言「吾未見其明也」。' },
+                { p: 'shishuo', q: '下列哪一句最能概括韓愈突破傳統的擇師標準？', opts: ['A. 人非生而知之者', 'B. 道之所存，師之所存也', 'C. 古之學者必有師', 'D. 聖人無常師'], ans: 'B', exp: '不論貴賤長幼，誰掌握道理便能為師。' },
+                { p: 'xishan', q: '柳宗元指登西山後「然後知吾嚮之未始遊」，原因在於：', opts: ['A. 以前從未帶酒上山', 'B. 西山風景最接近家鄉', 'C. 登西山始能擺脫貶謫憂懼，達到「物我合一」的真正超脫', 'D. 以前的天氣都是陰雨'], ans: 'C', exp: '先前常「恆惴慄」，惟登西山始「心凝形釋，與萬化冥合」。' },
+                { p: 'yueyang', q: '范仲淹在《岳陽樓記》中鋪寫一陰一晴的洞庭湖景，其主要作用是：', opts: ['A. 撰寫旅遊宣傳文章', 'B. 襯托「古仁人」不以物喜、不以己悲的崇高胸襟', 'C. 表達個人對雨天的厭惡', 'D. 記錄湖南氣候變化'], ans: 'B', exp: '借遷客騷人因景而悲喜，反襯古仁人超越個人榮辱的境界。' },
+                { p: 'liuguo', q: '蘇洵撰寫《六國論》的深層寫作意圖是：', opts: ['A. 純粹批評秦始皇暴政', 'B. 借古諷今，告誡北宋統治者勿對外敵割地納幣、屈辱求和', 'C. 為六國君主辯護', 'D. 研究古代兵法'], ans: 'B', exp: '以六國賂秦而亡影射北宋朝廷納歲幣求和於遼、西夏之弊。' },
+                { p: 'tangshi', q: '王維《山居秋暝》「竹喧歸浣女，蓮動下漁舟」主要運用了甚麼描寫手法？', opts: ['A. 借古諷今', 'B. 動靜結合，視聽兼備，以動襯靜', 'C. 誇張渲染', 'D. 側面心理描寫'], ans: 'B', exp: '「竹喧」為聽覺、「蓮動」為視覺，以動態聲響反襯山林清幽。' },
+                { p: 'tangshi', q: '李白《月下獨酌》「舉杯邀明月，對影成三人」抒發了怎樣的情感？', opts: ['A. 表面曠達自樂，實則排遣內心無人相伴的孤寂', 'B. 炫耀自己酒量驚人', 'C. 與朋友約好月下相聚', 'D. 讚美古代天文知識'], ans: 'A', exp: '邀月與影共飲，以熱鬧場面反襯孤獨寂寞。' },
+                { p: 'ci', q: '蘇軾在《念奴嬌・赤壁懷古》詞末表現了怎樣的人生態度？', opts: ['A. 沉鬱悲觀，執着成敗', 'B. 豁達樂觀，自我寬解', 'C. 積極進取，勇於求成', 'D. 隨遇而安，堅守本分'], ans: 'B', exp: '「人生如夢，一尊還酹江月」以曠達襟懷釋懷失意。' },
+                { p: 'ci', q: '李清照《聲聲慢・秋情》開首連用七組疊字「尋尋覓覓，冷冷清清，淒淒慘慘戚戚」，效果在於：', opts: ['A. 節奏輕快歡樂', 'B. 層層遞進，從動作寫到環境與內心，營造極度淒涼孤寂之感', 'C. 炫耀詞彙豐富', 'D. 描寫戰場混亂'], ans: 'B', exp: '音韻低沉婉轉，由外而內深層渲染愁緒。' }
+            ],
+            judge: [
+                { p: 'lunyu', text: '孔子認為只要物質上妥善供養父母，就已經完全盡到「孝」道。', ans: '錯誤', exp: '原文：「至於犬馬，皆能有養；不敬，何以別乎？」必須出於內心的敬重。' },
+                { p: 'lunyu', text: '孔子主張君子不論在匆忙或困頓之中，皆不可片刻違背仁德。', ans: '正確', exp: '原文：「君子無終食之間違仁，造次必於是，顛沛必於是。」' },
+                { p: 'yuwo', text: '孟子舉「嗟來之食」一例，目的在說明行乞的人也應該受到尊重。', ans: '錯誤', exp: '旨在說明連乞人也具羞惡之心（本心），寧死不接受侮辱性的施捨，反襯見利忘義者失其本心。' },
+                { p: 'yuwo', text: '孟子認為人皆有「本心」，但並不是所有人皆能保持。', ans: '正確', exp: '原文：「非獨賢者有是心也，人皆有之，賢者能勿喪耳。」' },
+                { p: 'xiaoyao', text: '宋人以「不龜手之藥」封侯，莊子旨在教人如何經商致富。', ans: '錯誤', exp: '旨在說明同一事物在不同人手中「所用之異」，批駁惠子拘泥世俗小用。' },
+                { p: 'quanxue', text: '荀子認為學習必須持之以恆，否則連腐朽的木頭也無法折斷。', ans: '正確', exp: '原文：「鍥而舍之，朽木不折；鍥而不舍，金石可鏤。」' },
+                { p: 'lianpo', text: '藺相如在朝廷上處處避讓廉頗，是因為他怕廉頗在趙王面前進讒言。', ans: '錯誤', exp: '相如是為了避免「兩虎共鬥」，以國家大局為重。' },
+                { p: 'chushibiao', text: '諸葛亮撰寫《出師表》時，認為蜀漢正處於國力鼎盛、毫無憂患之時期。', ans: '錯誤', exp: '原文開首即指「今天下三分，益州疲弊，此誠危急存亡之秋也」。' },
+                { p: 'shishuo', text: '韓愈認為「弟子不必不如師，師不必賢於弟子」，故師生無絕對高下之分。', ans: '正確', exp: '韓愈強調「聞道有先後，術業有專攻」。' },
+                { p: 'xishan', text: '柳宗元在登西山之前，遊覽永州山水皆未能真正排遣被貶的憂懼。', ans: '正確', exp: '原文指昔日「恆惴慄」，登西山後始知「嚮之未始遊」。' },
+                { p: 'yueyang', text: '范仲淹寫《岳陽樓記》時身處岳陽樓現場，親眼目睹洞庭湖陰晴之景。', ans: '錯誤', exp: '范仲淹當時應滕子京之邀於鄧州作記，並非親臨岳陽樓。' },
+                { p: 'liuguo', text: '蘇洵認為不賂秦的齊、燕、趙三國最終滅亡，是受賄秦國家削弱大局所牽連。', ans: '正確', exp: '原文：「不賂者以賂者喪，蓋失強援，不能獨完。」' },
+                { p: 'tangshi', text: '杜甫在《登樓》中以「錦江春色來天地」描寫春意盎然，流露喜悅輕鬆之情。', ans: '錯誤', exp: '是以壯麗春色反襯「萬方多難」與詩人憂國傷時之愁。' },
+                { p: 'ci', text: '辛棄疾在《青玉案・元夕》中以熱鬧繁華的元宵夜景反襯「燈火闌珊處」那人的孤高。', ans: '正確', exp: '運用對比與襯托手法寄託作者不隨波逐流的高潔志節。' }
+            ],
+            table: [
+                {
+                    p: 'yueyang', stem: '范仲淹《岳陽樓記》運用對比手法描繪景物在雨天和晴天下的特點。試就有關內容完成下表。',
+                    headers: ['', '雨天', '晴天'],
+                    rows: [['天象', '(i)：＿＿＿＿＿＿＿＿＿＿', '雲煙消散，明月光照千里。'], ['江水', '渾濁的巨浪沖上半空。', '(ii)：＿＿＿＿＿＿＿＿＿＿']],
+                    ans: '(i) 陰風怒號、連月不開、日星隱曜、山岳潛形（2分）；(ii) 波瀾不驚、上下天光、一碧萬頃、靜影沉璧（2分）。'
+                },
+                {
+                    p: 'lunyu', stem: '《論語・論孝》中孔子指出侍奉父母的三個層次。試就有關內容完成下表。',
+                    headers: ['情況', '具體要求（原句或自述）'],
+                    rows: [['父母在生時', '(i)：＿＿＿＿＿＿＿＿＿＿'], ['父母離世安葬時', '(ii)：＿＿＿＿＿＿＿＿＿＿'], ['祭祀父母時', '祭之以禮']],
+                    ans: '(i) 生，事之以禮（2分）；(ii) 死，葬之以禮（2分）。'
+                },
+                {
+                    p: 'quanxue', stem: '荀子《勸學》以「蟹」與「蚓」對比，說明學習態度的不同。試完成下表。',
+                    headers: ['對象', '生理條件', '行為結果', '反映態度'],
+                    rows: [['蚯蚓', '無爪牙之利，筋骨之強', '上食埃土，下飲黃泉', '(i)：＿＿＿＿＿＿'], ['螃蟹', '六跪而二螯', '(ii)：＿＿＿＿＿＿＿＿＿＿', '用心躁也']],
+                    ans: '(i) 用心一也／專心致志（2分）；(ii) 非蛇蟺之穴無可寄託者／不能自成洞穴（2分）。'
+                },
+                {
+                    p: 'shishuo', stem: '韓愈《師說》運用多組對比批判當時「恥學於師」的風氣。試完成下表。',
+                    headers: ['比較對象', '對從師學習的態度'],
+                    rows: [['古之聖人', '(i)：＿＿＿＿＿＿＿＿＿＿＿＿'], ['今之眾人', '其下聖人也亦遠矣，而恥學於師'], ['愛其子', '擇師而教之'], ['於其身也', '(ii)：＿＿＿＿＿＿＿＿＿＿＿＿']],
+                    ans: '(i) 其出人也遠矣，猶且從師而問焉（2分）；(ii) 則恥師焉，惑矣（2分）。'
+                },
+                {
+                    p: 'lianpo', stem: '《廉頗藺相如列傳》透過不同事件刻畫藺相如的性格形象。試完成下表。',
+                    headers: ['事件', '藺相如的形象特質'],
+                    rows: [['澠池之會逼秦王擊缻', '(i)：＿＿＿＿＿＿＿＿＿＿＿＿'], ['望見廉頗，引車避匿', '(ii)：＿＿＿＿＿＿＿＿＿＿＿＿']],
+                    ans: '(i) 不畏強權、機智勇敢、維護國體（2分）；(ii) 顧全大局、寬宏大量、先國家之急而後私仇（2分）。'
+                },
+                {
+                    p: 'xishan', stem: '柳宗元在《始得西山宴遊記》中，登西山前後的心境截然不同。試完成下表。',
+                    headers: ['時期', '心境特點（可用原文或自述）'],
+                    rows: [['登西山之前', '(i)：＿＿＿＿＿＿＿＿＿＿＿＿'], ['登西山之後', '(ii)：＿＿＿＿＿＿＿＿＿＿＿＿']],
+                    ans: '(i) 恆惴慄／常感恐懼不安（2分）；(ii) 心凝形釋，與萬化冥合／超脫憂懼、物我兩忘（2分）。'
+                },
+                {
+                    p: 'ci', stem: '《詞三首》中兩位豪放派與婉約派詞人各有不同寫景抒情特色。試完成下表。',
+                    headers: ['詞作', '代表意象', '抒發情懷'],
+                    rows: [['蘇軾《念奴嬌・赤壁懷古》', '大江、亂石、驚濤', '(i)：＿＿＿＿＿＿＿＿＿＿＿＿'], ['李清照《聲聲慢・秋情》', '(ii)：＿＿＿＿＿＿＿＿', '國破家亡、飄零孤寂之深愁']],
+                    ans: '(i) 仰慕英雄、自傷年華已逝，終以豁達自解（2分）；(ii) 黃花、梧桐、細雨、雁等（2分，任舉兩項）。'
+                }
+            ],
+            short: [
+                {
+                    p: 'yuwo', quote: '「鄉為身死而不受，今為宮室之美為之；鄉為身死而不受，今為妻妾之奉為之；鄉為身死而不受，今為所識窮乏者得我而為之。」',
+                    q: '引文運用了甚麼修辭手法？（1分）這種手法如何加強說理效果？試略加說明。（2分）',
+                    ans: '修辭手法（1分，任答其一）：排比／對比／反復。說理效果（2分）：排比連用三組相同句式增強氣勢節奏，層層揭露世人為宮室、妻妾、虛榮感激而棄義；對比昔日「身死而不受」與今日「為之」突出失守本心之可恥。'
+                },
+                {
+                    p: 'liuguo', quote: '「以地事秦，猶抱薪救火，薪不盡，火不滅。」',
+                    q: '試指出引文運用的修辭手法，（1分）並說明其表達效果。（2分）',
+                    ans: '修辭手法（1分）：比喻（明喻）。表達效果（2分）：以「抱薪救火」喻「以地事秦」，具體生動地說明割地賄秦非但不能換取和平，反而只會助長秦國貪慾，加速滅亡。'
+                },
+                {
+                    p: 'quanxue', quote: '「鍥而舍之，朽木不折；鍥而不舍，金石可鏤。」',
+                    q: '試指出引文運用的修辭手法，（1分）並略加分析其說理作用。（2分）',
+                    ans: '修辭手法（1分）：對比／對偶／比喻。說理作用（2分）：以「舍」與「不舍」產生「朽木不折」與「金石可鏤」的強烈反差，有力論證學習貴在堅持不懈。'
+                },
+                {
+                    p: 'chushibiao', quote: '「受任於敗軍之際，奉命於危難之間，爾來二十有一年矣。」',
+                    q: '這兩句運用了甚麼修辭手法？（1分）抒發了作者怎樣的情感？（2分）',
+                    ans: '修辭手法（1分）：對偶。情感（2分）：句式整齊莊重，回顧與先帝患難與共二十一年，強調臨危受命、報效國家之忠誠。'
+                },
+                {
+                    p: 'tangshi', quote: '「明月松間照，清泉石上流。竹喧歸浣女，蓮動下漁舟。」（王維《山居秋暝》）',
+                    q: '作者如何運用感官描寫營造山居的寧靜氣氛？試略加說明。',
+                    ans: '視覺與聽覺結合（1分）：明月照松、蓮動漁舟為視覺，清泉流石、竹喧人語為聽覺；以動襯靜（2分），藉浣女歡笑與漁舟滑動反襯秋山黃昏之清幽寧靜與淳樸生機。'
+                },
+                {
+                    p: 'ci', quote: '「談笑間、檣櫓灰飛煙滅。」（蘇軾《念奴嬌・赤壁懷古》）',
+                    q: '作者運用了甚麼修辭手法描寫周瑜破敵？（1分）突顯了周瑜怎樣的形象？（2分）',
+                    ans: '修辭手法（1分）：借代（「檣櫓」借代曹軍戰船）／誇張。形象（2分）：面對強敵從容鎮定、指揮若定，舉重若輕建立不世功勳。'
+                },
+                {
+                    p: 'shishuo', quote: '「句讀之不知，惑之不解，或師焉，或不焉，小學而大遺。」',
+                    q: '韓愈在此運用了甚麼論證手法？（1分）批判當時士大夫怎樣的錯誤？（2分）',
+                    ans: '論證手法（1分）：對比論證。批判（2分）：諷刺士大夫為幼子學習微小「句讀」卻請老師，自己面對人生大「惑」反恥學於師，本末倒置。'
+                },
+                {
+                    p: 'yueyang', quote: '「先天下之憂而憂，後天下之樂而樂。」',
+                    q: '試指出此句運用的修辭手法，（1分）並說明這反映了范仲淹怎樣的人格情操。（2分）',
+                    ans: '修辭手法（1分）：對偶／對比。人格情操（2分）：不論進退榮辱皆以天下蒼生福祉為首要考量，展現先憂後樂的崇高政治抱負。'
+                }
+            ],
+            long: [
+                {
+                    p: 'yueyang', q: '有人認為范仲淹在《岳陽樓記》中流露的情懷，體現了「積極入世」的人生價值，你同意嗎？試談談你的看法。',
+                    ans: '立場鮮明、論證自洽即給分。同意示例：范仲淹指出古仁人「居廟堂之高，則憂其民；處江湖之遠，則憂其君」，並提出「先天下之憂而憂，後天下之樂而樂」，不論處境順逆皆心繫蒼生、主動承擔社會責任，正體現儒家積極入世價值。若答不同意並扣緊「不以物喜，不以己悲」之超脫自守析論，言之成理亦可酌給。'
+                },
+                {
+                    p: 'ci', q: '蘇軾在《念奴嬌・赤壁懷古》中，如何通過刻劃周瑜的英雄形象來抒發個人的複雜情懷？試綜合全詞加以析述。',
+                    ans: '刻劃人物形象（3分）：以「羽扇綸巾」「談笑間、檣櫓灰飛煙滅」描繪周瑜年輕有為、從容鎮定、功業顯赫的儒將形象。抒發個人情懷（3分）：借仰慕周瑜年少得志，反襯自己被貶黃州、早生華髮、壯志難酬，繼而以「人生如夢，一尊還酹江月」曠達自我寬解。'
+                },
+                {
+                    p: 'yuwo', q: '綜合《魚我所欲也》全文，孟子主張「舍生取義」，這在現代社會中仍有甚麼意義？試舉例加以說明。',
+                    ans: '闡釋原典核心（2分）：生命雖貴，但面對道義、誠信與良知底線時不應見利忘義。結合現代社會意義與具體例子（4分）：如醫護、消防員於危難中堅守職責、公職人員拒絕貪污賄賂維護公正，皆體現「舍生取義」／堅守核心價值之精神。'
+                },
+                {
+                    p: 'shishuo', q: '韓愈在《師說》提出「無貴無賤，無長無少，道之所存，師之所存也」。你認為這種學習態度對今日中學生溫習有何啟示？試加以析述。',
+                    ans: '說明韓愈觀點（2分）：打破年齡、身份與階級界限，提倡「能者為師」、不恥下問。結合現代中學生啟示（4分）：如虛心向同輩請教擅長學科、善用多元學習資源、摒棄自滿與面子包袱，做到「術業有專攻」互相切磋。'
+                },
+                {
+                    p: 'xishan', q: '試綜合《始得西山宴遊記》全文，分析作者由「恆惴慄」轉變至「心凝形釋，與萬化冥合」的過程及其人生啓悟。',
+                    ans: '前期「恆惴慄」（2分）：遭貶永州後終日惶恐不安，過往山水遊覽只屬暫時逃避。西山轉折與啟悟（4分）：見西山怪特不與培塿為類，感悟自我亦可超然獨立於世俗毀譽之外，終達物我兩忘、精神獲得真正解脫。'
+                },
+                {
+                    p: 'liuguo', q: '蘇洵於《六國論》指出「六國破滅，非兵不利，戰不善，弊在賂秦」。試析述作者藉此對北宋統治者提出怎樣的警示？',
+                    ans: '史論脈絡（2分）：總結賂秦者力虧而亡，不賂者失強援亦亡。借古諷今（4分）：勸誡北宋朝廷切勿為求一時苟安而對遼、西夏割地納幣，否則只會助長外敵野心，重蹈六國覆轍，應團結自強、禮賢下士。'
+                }
+            ],
+            quote: [
+                { p: 'lunyu', prefix: '君子無終食之間違仁，造次必於是，', blank: '＿＿＿＿＿＿＿＿', ans: '顛沛必於是' },
+                { p: 'lunyu', prefix: '克己復禮為仁。一日克己復禮，', blank: '＿＿＿＿＿＿＿＿', ans: '天下歸仁焉' },
+                { p: 'yuwo', prefix: '魚，我所欲也，熊掌，亦我所欲也；二者不可得兼，', blank: '＿＿＿＿＿＿＿＿＿＿', ans: '舍魚而取熊掌者也' },
+                { p: 'xiaoyao', prefix: '不夭斤斧，物無害者，', blank: '＿＿＿＿＿＿，安所困苦哉？', ans: '無所可用' },
+                { p: 'quanxue', prefix: '青，取之於藍，而青於藍；冰，水為之，', blank: '＿＿＿＿＿＿', ans: '而寒於水' },
+                { p: 'quanxue', prefix: '鍥而舍之，朽木不折；', blank: '＿＿＿＿＿＿，金石可鏤。', ans: '鍥而不舍' },
+                { p: 'lianpo', prefix: '今兩虎共鬥，', blank: '＿＿＿＿＿＿＿＿', ans: '其勢不俱生' },
+                { p: 'chushibiao', prefix: '今天下三分，益州疲弊，', blank: '＿＿＿＿＿＿＿＿＿＿', ans: '此誠危急存亡之秋也' },
+                { p: 'shishuo', prefix: '是故弟子不必不如師，師不必賢於弟子，聞道有先後，', blank: '＿＿＿＿＿＿＿＿', ans: '術業有專攻' },
+                { p: 'xishan', prefix: '心凝形釋，', blank: '＿＿＿＿＿＿＿＿', ans: '與萬化冥合' },
+                { p: 'yueyang', prefix: '不以物喜，不以己悲……', blank: '＿＿＿＿＿＿＿＿＿＿，後天下之樂而樂。', ans: '先天下之憂而憂' },
+                { p: 'liuguo', prefix: '賂秦而力虧，', blank: '＿＿＿＿＿＿＿＿', ans: '破滅之道也' },
+                { p: 'tangshi', prefix: '隨意春芳歇，', blank: '＿＿＿＿＿＿＿＿。（《山居秋暝》）', ans: '王孫自可留' },
+                { p: 'ci', prefix: '大江東去，浪淘盡，', blank: '＿＿＿＿＿＿＿＿。（《念奴嬌・赤壁懷古》）', ans: '千古風流人物' }
+            ]
+        };
+
+        /* =====================================================================
+           3. 狀態管理與初始化
+           ===================================================================== */
+        let state = {
+            selectedPassages: ['yueyang', 'yuwo'], // 預設勾選 2 篇方便即時測試
+            typeConfigs: {}, // { typeId: { enabled, count, marksPer } }
+            currentPaper: null, // { signature, meta, questions, totalMarks }
+            configSignature: '',
+            quizState: { answers: {}, selfScores: {}, graded: false, timerSec: 900, timerRunning: false, timerInterval: null }
+        };
+
+        QUESTION_TYPES.forEach(t => {
+            state.typeConfigs[t.id] = {
+                enabled: t.defaultEnabled,
+                count: t.defaultCount,
+                marksPer: t.defaultMarks
+            };
+        });
+
+        const STORAGE = { HISTORY: 'skhlkm_hist_v2', WRONG: 'skhlkm_wrong_v2' };
+
+        window.onload = function () {
+            renderPassagesGrid();
+            renderQuestionTypesGrid();
+            updateLiveStats();
+            updateWrongBadge();
+        };
+
+        /* =====================================================================
+           4. UI 渲染：步驟一（範文）與步驟二（題型與分數）
+           ===================================================================== */
+        function renderPassagesGrid() {
+            const container = document.getElementById('passages-grid');
+            container.innerHTML = PASSAGES.map(p => {
+                const checked = state.selectedPassages.includes(p.id);
+                return `
+                    <label class="relative flex items-start gap-2.5 p-3.5 rounded-xl border-2 cursor-pointer transition select-none ${checked ? 'border-ink bg-ink/[0.04] shadow-sm' : 'border-warmgray bg-white hover:border-ink/40'}">
+                        <input type="checkbox" ${checked ? 'checked' : ''} onchange="togglePassage('${p.id}')" class="mt-0.5 w-4 h-4 accent-ink shrink-0">
+                        <div class="min-w-0">
+                            <div class="font-serif font-bold text-sm text-ink leading-snug truncate">《${p.name}》</div>
+                            <div class="text-[11px] text-stone-500 mt-0.5 flex items-center gap-1.5">
+                                <span>${p.author}</span>
+                                <span class="px-1.5 py-0.2 rounded bg-paper border border-warmgray/70 text-[10px] text-stone-600">${p.group}</span>
+                            </div>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+            document.getElementById('cfg-passage-count').textContent = state.selectedPassages.length;
+        }
+
+        function togglePassage(id) {
+            const idx = state.selectedPassages.indexOf(id);
+            if (idx > -1) state.selectedPassages.splice(idx, 1);
+            else state.selectedPassages.push(id);
+            markConfigDirty();
+            renderPassagesGrid();
+            updateLiveStats();
+        }
+
+        function selectPassagesByGroup(group) {
+            if (group === 'all') state.selectedPassages = PASSAGES.map(p => p.id);
+            else if (group === 'clear') state.selectedPassages = [];
+            else state.selectedPassages = PASSAGES.filter(p => p.group === group).map(p => p.id);
+            markConfigDirty();
+            renderPassagesGrid();
+            updateLiveStats();
+        }
+
+        function renderQuestionTypesGrid() {
+            const container = document.getElementById('question-types-grid');
+            container.innerHTML = QUESTION_TYPES.map(t => {
+                const cfg = state.typeConfigs[t.id];
+                const subTotal = cfg.enabled ? cfg.count * cfg.marksPer : 0;
+                const unitLabel = t.isSubItemUnit ? '小題' : '題';
+                return `
+                    <div class="p-3.5 rounded-xl border-2 transition ${cfg.enabled ? 'border-ink/40 bg-paper/40' : 'border-warmgray bg-white opacity-65'} flex flex-col justify-between gap-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <label class="flex items-start gap-2.5 cursor-pointer select-none flex-1">
+                                <input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="toggleType('${t.id}')" class="mt-1 w-4 h-4 accent-ink shrink-0">
+                                <div>
+                                    <div class="font-bold text-sm text-ink">${t.label}</div>
+                                    <div class="text-[11px] text-stone-500 mt-0.5">${t.desc}</div>
+                                </div>
+                            </label>
+                            <div class="text-right shrink-0">
+                                <span class="text-xs font-bold ${cfg.enabled ? 'text-vermilion' : 'text-stone-400'}">${subTotal} 分</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-warmgray/60 text-xs">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-stone-500">數量：</span>
+                                <button type="button" onclick="adjustTypeCount('${t.id}', -1)" class="w-6 h-6 rounded border border-warmgray bg-white hover:bg-paper font-bold text-stone-700">-</button>
+                                <span class="w-7 text-center font-bold text-ink">${cfg.count}</span>
+                                <button type="button" onclick="adjustTypeCount('${t.id}', 1)" class="w-6 h-6 rounded border border-warmgray bg-white hover:bg-paper font-bold text-stone-700">+</button>
+                                <span class="text-stone-400">${unitLabel}</span>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <span class="text-stone-500">每${unitLabel}：</span>
+                                <input type="number" min="1" max="20" value="${cfg.marksPer}" onchange="setTypeMarks('${t.id}', this.value)" class="w-12 px-1.5 py-0.5 rounded border border-warmgray bg-white text-center font-bold text-ink outline-none focus:border-ink">
+                                <span class="text-stone-400">分</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function toggleType(id) {
+            state.typeConfigs[id].enabled = !state.typeConfigs[id].enabled;
+            markConfigDirty();
+            renderQuestionTypesGrid();
+            updateLiveStats();
+        }
+
+        function adjustTypeCount(id, delta) {
+            const cfg = state.typeConfigs[id];
+            cfg.count = Math.max(1, Math.min(12, cfg.count + delta));
+            if (!cfg.enabled) cfg.enabled = true;
+            markConfigDirty();
+            renderQuestionTypesGrid();
+            updateLiveStats();
+        }
+
+        function setTypeMarks(id, val) {
+            const n = Math.max(1, Math.min(20, parseInt(val, 10) || 1));
+            state.typeConfigs[id].marksPer = n;
+            markConfigDirty();
+            renderQuestionTypesGrid();
+            updateLiveStats();
+        }
+
+        function setTargetScore(val) {
+            document.getElementById('target-score-input').value = val;
+            autoDistributeScores();
+        }
+
+        /* 精準按目標總分自動配分（確保各題分數加總嚴格等於目標總分） */
+        function autoDistributeScores() {
+            const target = Math.max(1, Math.min(100, parseInt(document.getElementById('target-score-input').value, 10) || 30));
+            const enabledTypes = QUESTION_TYPES.filter(t => state.typeConfigs[t.id].enabled);
+            if (enabledTypes.length === 0) {
+                showToast('請先勾選至少一類題型！', 'warn');
+                return;
+            }
+
+            // 依權重初步分配每類目標分
+            const totalWeight = enabledTypes.reduce((s, t) => s + t.weight, 0);
+            let remaining = target;
+            const allocated = {};
+
+            enabledTypes.forEach((t, idx) => {
+                if (idx === enabledTypes.length - 1) {
+                    allocated[t.id] = Math.max(0, remaining);
+                } else {
+                    const share = Math.max(1, Math.round((target * t.weight) / totalWeight));
+                    const actual = Math.min(share, remaining - (enabledTypes.length - 1 - idx));
+                    allocated[t.id] = Math.max(1, actual);
+                    remaining -= allocated[t.id];
+                }
+            });
+
+            // 換算為各題型的 (count, marksPer)
+            let diff = target;
+            enabledTypes.forEach((t, idx) => {
+                const pts = allocated[t.id];
+                const cfg = state.typeConfigs[t.id];
+                if (t.isSubItemUnit) {
+                    cfg.marksPer = 1;
+                    cfg.count = Math.max(1, pts);
+                } else if (t.id === 'mcq' || t.id === 'quote') {
+                    cfg.marksPer = pts >= 2 ? 2 : 1;
+                    cfg.count = Math.max(1, Math.floor(pts / cfg.marksPer));
+                } else {
+                    cfg.count = 1;
+                    cfg.marksPer = Math.max(1, pts);
+                }
+                diff -= cfg.count * cfg.marksPer;
+            });
+
+            // 將微調餘數補到第一個啟用的單題型或字詞解釋，務求嚴格等於 target
+            if (diff !== 0) {
+                const absorber = enabledTypes.find(t => t.id === 'vocab') || enabledTypes.find(t => t.id === 'long') || enabledTypes[0];
+                const cfg = state.typeConfigs[absorber.id];
+                if (absorber.isSubItemUnit) {
+                    cfg.count = Math.max(1, cfg.count + diff);
+                } else {
+                    cfg.marksPer = Math.max(1, cfg.marksPer + diff);
+                }
+            }
+
+            markConfigDirty();
+            renderQuestionTypesGrid();
+            updateLiveStats();
+            showToast(`已按目標總分 ${target} 分精準配分！`);
+        }
+
+        function computeConfigStats() {
+            const enabledTypes = QUESTION_TYPES.filter(t => state.typeConfigs[t.id].enabled);
+            let majorQ = 0;
+            let totalMarks = 0;
+            enabledTypes.forEach(t => {
+                const c = state.typeConfigs[t.id];
+                totalMarks += c.count * c.marksPer;
+                if (t.isSubItemUnit) majorQ += 1; // vocab 或 judge 合併為一大題
+                else majorQ += c.count;
+            });
+            return { enabledTypes, majorQ, totalMarks };
+        }
+
+        function updateLiveStats() {
+            const { enabledTypes, majorQ, totalMarks } = computeConfigStats();
+            document.getElementById('stat-p-count').textContent = state.selectedPassages.length;
+            document.getElementById('stat-t-count').textContent = enabledTypes.length;
+            document.getElementById('stat-q-count').textContent = majorQ;
+            document.getElementById('stat-total-marks').textContent = totalMarks;
+        }
+
+        function getConfigSignature() {
+            return JSON.stringify({
+                passages: [...state.selectedPassages].sort(),
+                types: state.typeConfigs,
+                school: document.getElementById('opt-school')?.value || '',
+                title: document.getElementById('opt-title')?.value || '',
+                student: document.getElementById('opt-student-line')?.value || '',
+                forceAi: document.getElementById('opt-force-ai')?.checked || false
+            });
+        }
+
+        function markConfigDirty() {
+            state.configSignature = '';
+        }
+
+        /* =====================================================================
+           5. 智慧組卷引擎（嚴格只從已勾選範文與題型抽題）
+           ===================================================================== */
+        function shuffle(arr) {
+            const a = [...arr];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function roman(i) {
+            return ['(i)', '(ii)', '(iii)', '(iv)', '(v)', '(vi)', '(vii)', '(viii)', '(ix)', '(x)', '(xi)', '(xii)'][i] || `(${i + 1})`;
+        }
+
+        function passageNameById(id) {
+            return (PASSAGES.find(p => p.id === id) || {}).name || id;
+        }
+
+        async function buildPaperFromCurrentSelection(forceReshuffle = false) {
+            if (state.selectedPassages.length === 0) {
+                showToast('請先勾選至少一篇指定文言範文！', 'warn');
+                document.getElementById('step-passages').scrollIntoView({ behavior: 'smooth' });
+                return null;
+            }
+            const { enabledTypes } = computeConfigStats();
+            if (enabledTypes.length === 0) {
+                showToast('請先勾選至少一類題型！', 'warn');
+                return null;
+            }
+
+            const sig = getConfigSignature();
+            if (!forceReshuffle && state.currentPaper && state.currentPaper.signature === sig) {
+                return state.currentPaper;
+            }
+
+            const selectedIds = new Set(state.selectedPassages);
+            const questions = [];
+            let qNum = 1;
+
+            for (const t of enabledTypes) {
+                const cfg = state.typeConfigs[t.id];
+                const pool = shuffle((BANK[t.id] || []).filter(item => selectedIds.has(item.p)));
+
+                if (t.id === 'vocab') {
+                    // 合併為一大題：(i)-(n)
+                    const chosen = [];
+                    for (let i = 0; i < cfg.count; i++) {
+                        chosen.push(pool[i % Math.max(1, pool.length)]);
+                    }
+                    const validChosen = chosen.filter(Boolean);
+                    const totalQMarks = cfg.count * cfg.marksPer;
+                    questions.push({
+                        num: qNum++,
+                        type: 'vocab',
+                        typeLabel: '字詞解釋',
+                        marks: totalQMarks,
+                        marksPerSub: cfg.marksPer,
+                        sourceLabel: [...new Set(validChosen.map(c => `《${passageNameById(c.p)}》`))].join('、'),
+                        stem: '試解釋以下文句中的粗體字，並把答案寫在橫線上。',
+                        items: validChosen.map((c, idx) => ({
+                            label: roman(idx),
+                            word: c.word,
+                            text: c.text,
+                            passage: `《${passageNameById(c.p)}》`,
+                            ans: c.ans
+                        })),
+                        marking: validChosen.map((c, idx) => `${roman(idx)} <b>${c.word}</b>：${c.ans}（${cfg.marksPer}分）`).join('；')
+                    });
+                } else if (t.id === 'judge') {
+                    const chosen = [];
+                    for (let i = 0; i < cfg.count; i++) {
+                        chosen.push(pool[i % Math.max(1, pool.length)]);
+                    }
+                    const validChosen = chosen.filter(Boolean);
+                    const totalQMarks = cfg.count * cfg.marksPer;
+                    questions.push({
+                        num: qNum++,
+                        type: 'judge',
+                        typeLabel: '判斷陳述',
+                        marks: totalQMarks,
+                        marksPerSub: cfg.marksPer,
+                        sourceLabel: [...new Set(validChosen.map(c => `《${passageNameById(c.p)}》`))].join('、'),
+                        stem: '試根據相關指定閱讀篇章，判斷以下陳述。',
+                        rows: validChosen.map((c, idx) => ({
+                            label: roman(idx),
+                            text: c.text,
+                            passage: `《${passageNameById(c.p)}》`,
+                            ans: c.ans,
+                            exp: c.exp
+                        })),
+                        marking: validChosen.map((c, idx) => `${roman(idx)} <b>${c.ans}</b>（${cfg.marksPer}分）：${c.exp}`).join('<br/>')
+                    });
+                } else {
+                    for (let i = 0; i < cfg.count; i++) {
+                        const item = pool[i % Math.max(1, pool.length)];
+                        if (!item) continue;
+                        const pName = `《${passageNameById(item.p)}》`;
+                        if (t.id === 'translation') {
+                            questions.push({
+                                num: qNum++, type: 'translation', typeLabel: '句子語譯', marks: cfg.marksPer,
+                                sourceLabel: pName, stem: `試根據${pName}文意，把以下文句譯為白話。`,
+                                quote: item.q, ans: item.ans,
+                                marking: `參考譯文：${item.ans}<br/><span style="color:#444;">評分重點：${item.points}（依本題配分 ${cfg.marksPer} 分酌情給分）</span>`
+                            });
+                        } else if (t.id === 'mcq') {
+                            questions.push({
+                                num: qNum++, type: 'mcq', typeLabel: '多項選擇題', marks: cfg.marksPer,
+                                sourceLabel: pName, stem: `${item.q}`,
+                                options: item.opts, ans: item.ans, exp: item.exp,
+                                marking: `<b>${item.ans}</b>（${cfg.marksPer}分）：${item.exp}`
+                            });
+                        } else if (t.id === 'table') {
+                            questions.push({
+                                num: qNum++, type: 'table', typeLabel: '表格填寫', marks: cfg.marksPer,
+                                sourceLabel: pName, stem: item.stem,
+                                headers: item.headers, rows: item.rows, ans: item.ans,
+                                marking: `${item.ans}（配分參考：共 ${cfg.marksPer} 分）`
+                            });
+                        } else if (t.id === 'short') {
+                            questions.push({
+                                num: qNum++, type: 'short', typeLabel: '短答／修辭手法', marks: cfg.marksPer,
+                                sourceLabel: pName, stem: item.q, quote: item.quote, ans: item.ans,
+                                marking: `${item.ans}（配分參考：共 ${cfg.marksPer} 分）`
+                            });
+                        } else if (t.id === 'long') {
+                            questions.push({
+                                num: qNum++, type: 'long', typeLabel: '長答／主旨與看法', marks: cfg.marksPer,
+                                sourceLabel: pName, stem: item.q, ans: item.ans,
+                                marking: `${item.ans}（配分參考：共 ${cfg.marksPer} 分）`
+                            });
+                        } else if (t.id === 'quote') {
+                            questions.push({
+                                num: qNum++, type: 'quote', typeLabel: '名句背默填空', marks: cfg.marksPer,
+                                sourceLabel: pName, stem: `請根據${pName}原文，在橫線上填寫適當句子。`,
+                                prefix: item.prefix, blank: item.blank, ans: item.ans,
+                                marking: `標準原句：<b>${item.ans}</b>（${cfg.marksPer}分，錯別字或漏字酌扣）`
+                            });
+                        }
+                    }
+                }
+            }
+
+            const totalMarks = questions.reduce((sum, q) => sum + q.marks, 0);
+            const scopeNames = state.selectedPassages.map(id => `《${passageNameById(id)}》`);
+            const meta = {
+                school: document.getElementById('opt-school').value.trim() || '聖公會林裘謀中學',
+                title: document.getElementById('opt-title').value.trim() || '中國語文　試卷一　閱讀能力 文言範文　試題答題簿',
+                studentLine: document.getElementById('opt-student-line').value || '姓名：______________ 班別：___________（     ）',
+                includeMarking: document.getElementById('opt-include-marking').checked,
+                scopeText: scopeNames.join('、'),
+                shortScope: state.selectedPassages.slice(0, 2).map(id => passageNameById(id).replace(/[（）()]/g, '')).join('_') + (state.selectedPassages.length > 2 ? `等${state.selectedPassages.length}篇` : ''),
+                typeLabels: enabledTypes.map(t => t.label).join('、')
+            };
+
+            state.currentPaper = { signature: sig, meta, questions, totalMarks };
+            state.configSignature = sig;
+            return state.currentPaper;
+        }
+
+        /* =====================================================================
+           6. 主 CTA：一鍵匯出 Word、預覽、換題、互動小測
+           ===================================================================== */
+        async function handleOneClickExportWord() {
+            const paper = await buildPaperFromCurrentSelection(false);
+            if (!paper) return;
+            renderPreviewSheets(paper);
+            exportSelectedPaperToWord(paper);
+        }
+
+        async function generateAndPreview() {
+            const paper = await buildPaperFromCurrentSelection(false);
+            if (!paper) return;
+            renderPreviewSheets(paper);
+            switchTab('preview');
+            showToast(`已生成甲部試卷（共 ${paper.questions.length} 題，總分 ${paper.totalMarks} 分）`);
+        }
+
+        async function openPreviewTab() {
+            const paper = await buildPaperFromCurrentSelection(false);
+            if (!paper) return;
+            renderPreviewSheets(paper);
+            switchTab('preview');
+        }
+
+        async function reshufflePaper(stayInPreview = false) {
+            const paper = await buildPaperFromCurrentSelection(true);
+            if (!paper) return;
+            renderPreviewSheets(paper);
+            if (stayInPreview) switchTab('preview');
+            showToast('已重新抽選一組同範圍、同分數的甲部題目！');
+        }
+
+        function buildPaperHeaderHtml(meta, totalMarks, qCount, isMarking = false) {
+            const titleLine = isMarking
+                ? meta.title.replace('試題答題簿', '評分參考')
+                : meta.title;
+            return `
+                <div style="text-align:center; border-bottom:1.5pt solid #000; padding-bottom:10px; margin-bottom:14px;">
+                    <div style="font-size:18pt; font-weight:bold; letter-spacing:1.5px; color:#000;">${meta.school}</div>
+                    <div style="font-size:13.5pt; font-weight:bold; margin-top:4px; color:#000;">${titleLine}</div>
+                    ${!isMarking ? `<div style="font-size:11pt; margin-top:10px; color:#000;">${meta.studentLine}</div>` : ''}
+                </div>
+                <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:14px; font-size:10.5pt;">
+                    <strong>甲部：指定閱讀篇章（共 ${qCount} 題，總分 ${totalMarks} 分）</strong>
+                    <span style="font-size:9.5pt; color:#444;">範圍：${meta.scopeText}</span>
+                </div>
+            `;
+        }
+
+        function renderPreviewSheets(paper) {
+            const { meta, questions, totalMarks } = paper;
+            document.getElementById('preview-meta-summary').textContent = `範圍：${meta.scopeText} ｜ 共 ${questions.length} 題 ｜ 總分 ${totalMarks} 分`;
+
+            let qHtml = buildPaperHeaderHtml(meta, totalMarks, questions.length, false);
+            questions.forEach(q => {
+                qHtml += `<div class="py-3 border-b border-stone-200 space-y-2">`;
+                qHtml += `<div class="font-bold text-[15px] leading-relaxed">${q.num}. ${q.stem} <span class="font-normal text-xs text-stone-600">（${q.marks} 分）</span></div>`;
+                if (q.quote) {
+                    qHtml += `<div class="pl-3 border-l-2 border-stone-500 italic text-sm text-stone-800 my-1.5">${q.quote}</div>`;
+                }
+                if (q.type === 'vocab') {
+                    qHtml += `<table class="w-full text-sm border-collapse border border-stone-400"><tbody>`;
+                    q.items.forEach(it => {
+                        qHtml += `<tr>
+                            <td class="p-2 border border-stone-300 w-10 text-center">${it.label}</td>
+                            <td class="p-2 border border-stone-300">${it.text} <span class="text-xs text-stone-500">${it.passage}</span></td>
+                            <td class="p-2 border border-stone-300 w-44">${it.word}：＿＿＿＿＿＿</td>
+                        </tr>`;
+                    });
+                    qHtml += `</tbody></table>`;
+                } else if (q.type === 'mcq') {
+                    qHtml += `<div class="flex flex-wrap justify-between gap-4 pl-4 text-sm">
+                        <div class="space-y-1 flex-1">${q.options.map(o => `<div>${o}</div>`).join('')}</div>
+                        <div class="shrink-0 self-center border border-stone-400 p-2 text-center text-xs">
+                            <div class="tracking-widest font-bold">A B C D</div>
+                            <div class="tracking-widest mt-1">○ ○ ○ ○</div>
+                        </div>
+                    </div>`;
+                } else if (q.type === 'judge') {
+                    qHtml += `<table class="w-full text-sm border-collapse border border-stone-400">
+                        <thead class="bg-stone-100"><tr><th class="p-2 border border-stone-400 text-left">陳述</th><th class="p-2 border border-stone-400 w-14">正確</th><th class="p-2 border border-stone-400 w-14">錯誤</th><th class="p-2 border border-stone-400 w-20">無從判斷</th></tr></thead>
+                        <tbody>${q.rows.map(r => `<tr><td class="p-2 border border-stone-300">${r.label} ${r.text} <span class="text-xs text-stone-500">${r.passage}</span></td><td class="p-2 border border-stone-300 text-center">○</td><td class="p-2 border border-stone-300 text-center">○</td><td class="p-2 border border-stone-300 text-center">○</td></tr>`).join('')}</tbody>
+                    </table>`;
+                } else if (q.type === 'table') {
+                    qHtml += `<table class="w-full text-sm border-collapse border border-stone-400">
+                        <thead class="bg-stone-100"><tr>${q.headers.map(h => `<th class="p-2 border border-stone-400">${h}</th>`).join('')}</tr></thead>
+                        <tbody>${q.rows.map(row => `<tr>${row.map(c => `<td class="p-3 border border-stone-300">${c}</td>`).join('')}</tr>`).join('')}</tbody>
+                    </table>`;
+                } else if (q.type === 'quote') {
+                    qHtml += `<div class="pl-4 text-sm leading-loose">${q.prefix} <span class="inline-block border-b border-stone-800 min-w-[160px]">&nbsp;</span></div>`;
+                } else {
+                    const lineCount = q.marks >= 6 ? 6 : (q.marks >= 4 ? 4 : 3);
+                    qHtml += `<div class="pl-4 space-y-4 pt-2">${Array(lineCount).fill('<div class="border-b border-stone-400 h-4"></div>').join('')}</div>`;
+                }
+                qHtml += `</div>`;
+            });
+            qHtml += `<div class="text-center font-bold tracking-widest text-sm pt-6">— 試卷完 —</div>`;
+            document.getElementById('preview-paper-sheet').innerHTML = qHtml;
+
+            // 評分參考頁預覽
+            let mHtml = buildPaperHeaderHtml(meta, totalMarks, questions.length, true);
+            mHtml += `<table class="w-full text-sm border-collapse border border-stone-500">
+                <thead class="bg-stone-100"><tr>
+                    <th class="p-2 border border-stone-400 w-12">題號</th>
+                    <th class="p-2 border border-stone-400 w-28">範文</th>
+                    <th class="p-2 border border-stone-400 w-24">題型</th>
+                    <th class="p-2 border border-stone-400 w-12">分數</th>
+                    <th class="p-2 border border-stone-400 text-left">參考答案與評分重點</th>
+                </tr></thead><tbody>
+                ${questions.map(q => `<tr>
+                    <td class="p-2 border border-stone-300 text-center font-bold">${q.num}</td>
+                    <td class="p-2 border border-stone-300 text-xs">${q.sourceLabel}</td>
+                    <td class="p-2 border border-stone-300 text-xs text-center">${q.typeLabel}</td>
+                    <td class="p-2 border border-stone-300 text-center">${q.marks}</td>
+                    <td class="p-2 border border-stone-300 text-xs leading-relaxed">${q.marking}</td>
+                </tr>`).join('')}
+                <tr class="bg-stone-100 font-bold"><td colspan="5" class="p-2.5 border border-stone-400 text-right">總分合計：${totalMarks} 分（僅含甲部指定閱讀篇章）</td></tr>
+                </tbody></table>`;
+            document.getElementById('preview-marking-sheet').innerHTML = mHtml;
+        }
+
+        /* =====================================================================
+           7. 純前端 Word 匯出（.doc MSO HTML，嚴格無考生須知、指定標題、僅甲部）
+           ===================================================================== */
+        function exportSelectedPaperToWord(paper) {
+            const { meta, questions, totalMarks } = paper;
+            const makeLines = (n) => {
+                let s = '<table style="width:100%; border-collapse:collapse; margin-top:4pt;">';
+                for (let i = 0; i < n; i++) {
+                    s += '<tr><td style="border:none; border-bottom:0.75pt solid #333; height:24pt; padding:0;">&nbsp;</td></tr>';
+                }
+                return s + '</table>';
+            };
+
+            let body = `
+            <div style="text-align:center; border-bottom:1.5pt solid #000; padding-bottom:8pt; margin-bottom:10pt;">
+                <p style="font-size:18pt; font-weight:bold; margin:0; letter-spacing:1pt;">${meta.school}</p>
+                <p style="font-size:13.5pt; font-weight:bold; margin:4pt 0 0 0;">${meta.title}</p>
+                <p style="font-size:11pt; margin:10pt 0 0 0;">${meta.studentLine}</p>
+            </div>
+            <p style="font-size:10.5pt; margin:0 0 12pt 0;">
+                <strong>甲部：指定閱讀篇章（共 ${questions.length} 題，總分 ${totalMarks} 分）</strong>
+                &nbsp;&nbsp;<span style="font-size:9.5pt; color:#444;">範圍：${meta.scopeText}</span>
+            </p>`;
+
+            questions.forEach(q => {
+                body += `<div style="margin-bottom:14pt; page-break-inside:avoid;">`;
+                body += `<p style="font-size:11pt; font-weight:bold; margin:0 0 4pt 0;">${q.num}. ${q.stem}<span style="font-weight:normal;">（${q.marks} 分）</span></p>`;
+                if (q.quote) {
+                    body += `<p style="margin:4pt 0 6pt 14pt; padding:5pt 8pt; border-left:2.5pt solid #555; background:#F8F8F8; font-size:10.5pt;">${q.quote}</p>`;
+                }
+                if (q.type === 'vocab') {
+                    body += `<table style="width:100%; border-collapse:collapse; margin-top:4pt;">`;
+                    q.items.forEach(it => {
+                        body += `<tr>
+                            <td style="border:0.75pt solid #333; padding:5pt; width:30pt; text-align:center; font-size:10pt;">${it.label}</td>
+                            <td style="border:0.75pt solid #333; padding:5pt; font-size:10.5pt;">${it.text} <span style="font-size:9pt; color:#555;">${it.passage}</span></td>
+                            <td style="border:0.75pt solid #333; padding:5pt; width:130pt; font-size:10.5pt;">${it.word}：＿＿＿＿＿＿</td>
+                        </tr>`;
+                    });
+                    body += `</table>`;
+                } else if (q.type === 'mcq') {
+                    body += `<table style="width:100%; border-collapse:collapse; margin-top:2pt;"><tr>
+                        <td style="border:none; padding:2pt 8pt 2pt 14pt; font-size:10.5pt;">${q.options.join('<br/>')}</td>
+                        <td style="border:0.75pt solid #333; width:90pt; text-align:center; vertical-align:middle; padding:4pt; font-size:10pt;"><strong>A&nbsp;&nbsp;B&nbsp;&nbsp;C&nbsp;&nbsp;D</strong><br/>○&nbsp;&nbsp;○&nbsp;&nbsp;○&nbsp;&nbsp;○</td>
+                    </tr></table>`;
+                } else if (q.type === 'judge') {
+                    body += `<table style="width:100%; border-collapse:collapse; margin-top:4pt;">
+                        <tr style="background:#F2F2F2;"><th style="border:0.75pt solid #333; padding:4pt; text-align:left; font-size:10pt;">陳述</th><th style="border:0.75pt solid #333; width:40pt; font-size:9.5pt;">正確</th><th style="border:0.75pt solid #333; width:40pt; font-size:9.5pt;">錯誤</th><th style="border:0.75pt solid #333; width:52pt; font-size:9.5pt;">無從判斷</th></tr>
+                        ${q.rows.map(r => `<tr><td style="border:0.75pt solid #333; padding:5pt; font-size:10pt;">${r.label} ${r.text} <span style="font-size:8.5pt; color:#555;">${r.passage}</span></td><td style="border:0.75pt solid #333; text-align:center;">○</td><td style="border:0.75pt solid #333; text-align:center;">○</td><td style="border:0.75pt solid #333; text-align:center;">○</td></tr>`).join('')}
+                    </table>`;
+                } else if (q.type === 'table') {
+                    body += `<table style="width:100%; border-collapse:collapse; margin-top:4pt;">
+                        <tr style="background:#F2F2F2;">${q.headers.map(h => `<th style="border:0.75pt solid #333; padding:5pt; font-size:10pt;">${h}</th>`).join('')}</tr>
+                        ${q.rows.map(row => `<tr>${row.map(c => `<td style="border:0.75pt solid #333; padding:10pt 6pt; font-size:10pt;">${c}</td>`).join('')}</tr>`).join('')}
+                    </table>`;
+                } else if (q.type === 'quote') {
+                    body += `<p style="margin:6pt 0 2pt 14pt; font-size:10.5pt; line-height:1.9;">${q.prefix} ＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿</p>`;
+                } else {
+                    const lines = q.marks >= 6 ? 8 : (q.marks >= 4 ? 5 : 4);
+                    body += makeLines(lines);
+                }
+                body += `</div>`;
+            });
+
+            body += `<p style="text-align:center; font-weight:bold; margin-top:20pt; font-size:11pt;">— 試卷完 —</p>`;
+
+            if (meta.includeMarking) {
+                body += `<br clear="all" style="page-break-before:always; mso-break-type:section-break;" />
+                <div style="text-align:center; border-bottom:1.5pt solid #000; padding-bottom:6pt; margin-bottom:12pt;">
+                    <p style="font-size:15pt; font-weight:bold; margin:0;">${meta.school}</p>
+                    <p style="font-size:12.5pt; font-weight:bold; margin:3pt 0 0 0;">中國語文　試卷一　閱讀能力 文言範文　評分參考</p>
+                    <p style="font-size:10pt; margin:4pt 0 0 0;">甲部：指定閱讀篇章（總分 ${totalMarks} 分）</p>
+                </div>
+                <table style="width:100%; border-collapse:collapse; font-size:9.5pt;">
+                    <tr style="background:#F2F2F2;">
+                        <th style="border:0.75pt solid #333; padding:5pt; width:34pt;">題號</th>
+                        <th style="border:0.75pt solid #333; padding:5pt; width:82pt;">範文</th>
+                        <th style="border:0.75pt solid #333; padding:5pt; width:68pt;">題型</th>
+                        <th style="border:0.75pt solid #333; padding:5pt; width:34pt;">分數</th>
+                        <th style="border:0.75pt solid #333; padding:5pt; text-align:left;">參考答案與評分重點</th>
+                    </tr>
+                    ${questions.map(q => `<tr>
+                        <td style="border:0.75pt solid #333; padding:5pt; text-align:center; font-weight:bold;">${q.num}</td>
+                        <td style="border:0.75pt solid #333; padding:5pt; font-size:9pt;">${q.sourceLabel}</td>
+                        <td style="border:0.75pt solid #333; padding:5pt; text-align:center;">${q.typeLabel}</td>
+                        <td style="border:0.75pt solid #333; padding:5pt; text-align:center;">${q.marks}</td>
+                        <td style="border:0.75pt solid #333; padding:5pt; line-height:1.45;">${q.marking}</td>
+                    </tr>`).join('')}
+                    <tr style="background:#F2F2F2; font-weight:bold;">
+                        <td colspan="5" style="border:0.75pt solid #333; padding:6pt; text-align:right;">總分合計：${totalMarks} 分（僅含甲部指定閱讀篇章）</td>
+                    </tr>
+                </table>`;
+            }
+
+            const docHtml = `\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>${meta.school}_中語卷一甲部</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
+<style>
+@page { size: 21.0cm 29.7cm; margin: 1.8cm 1.8cm 1.8cm 1.8cm; mso-footer: f1; }
+body { font-family: "PMingLiU", "MingLiU", "新細明體", "Noto Serif TC", serif; font-size: 11pt; color: #000; }
+div.footer { mso-element: footer; text-align: center; font-size: 9pt; color: #555; }
+</style></head><body>
+${body}
+<div class="footer" id="f1">第 <span style="mso-field-code:' PAGE '"></span> 頁／共 <span style="mso-field-code:' NUMPAGES '"></span> 頁</div>
+</body></html>`;
+
+            const safeName = `${meta.school}_中語卷一甲部_${meta.shortScope}_${totalMarks}分_含評分參考.doc`.replace(/[\\/:*?"<>|]/g, '_');
+            const blob = new Blob([docHtml], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = safeName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+            showToast(`已匯出：${meta.shortScope}｜${questions.length}題｜${totalMarks}分｜無考生須知／僅甲部／已附評分參考`);
+        }
+
+        function printCurrentPaper() {
+            if (!state.currentPaper) return;
+            document.getElementById('print-container').innerHTML =
+                document.getElementById('preview-paper-sheet').innerHTML +
+                '<div class="print-page-break"></div>' +
+                document.getElementById('preview-marking-sheet').innerHTML;
+            window.print();
+        }
+
+        function copyCurrentPaperText() {
+            if (!state.currentPaper) return;
+            const { meta, questions, totalMarks } = state.currentPaper;
+            let txt = `${meta.school}\n${meta.title}\n${meta.studentLine}\n\n甲部：指定閱讀篇章（共 ${questions.length} 題，總分 ${totalMarks} 分）\n範圍：${meta.scopeText}\n\n`;
+            questions.forEach(q => {
+                txt += `${q.num}. ${q.stem}（${q.marks}分）\n`;
+                if (q.quote) txt += `  ${q.quote}\n`;
+                if (q.type === 'mcq') txt += q.options.map(o => `  ${o}`).join('\n') + '\n';
+                txt += '\n';
+            });
+            txt += `— 試卷完 —\n\n===== 評分參考 =====\n`;
+            questions.forEach(q => { txt += `${q.num}. (${q.marks}分) ${q.marking.replace(/<[^>]+>/g, '')}\n`; });
+            const ta = document.createElement('textarea');
+            ta.value = txt;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('已複製純文字試卷與評分參考！');
+        }
+
+        /* =====================================================================
+           8. 互動小測與批改
+           ===================================================================== */
+        async function startInteractiveQuiz() {
+            const paper = await buildPaperFromCurrentSelection(false);
+            if (!paper) return;
+            state.quizState = { answers: {}, selfScores: {}, graded: false, timerSec: 900, timerRunning: false, timerInterval: null };
+            clearInterval(state.quizState.timerInterval);
+            document.getElementById('quiz-timer-display').textContent = '15:00';
+            document.getElementById('quiz-timer-btn').textContent = '開始計時';
+            document.getElementById('quiz-result-card').classList.add('hidden');
+            document.getElementById('quiz-scope-desc').textContent = `範圍：${paper.meta.scopeText} ｜ 總分：${paper.totalMarks} 分`;
+            renderInteractiveQuiz();
+            switchTab('quiz');
+        }
+
+        function renderInteractiveQuiz() {
+            const paper = state.currentPaper;
+            if (!paper) return;
+            const c = document.getElementById('quiz-questions-container');
+            c.innerHTML = paper.questions.map(q => {
+                let inner = '';
+                if (q.type === 'mcq') {
+                    inner = `<div class="space-y-2">${q.options.map(opt => {
+                        const letter = opt[0];
+                        const picked = state.quizState.answers[q.num] === letter;
+                        let cls = picked ? 'border-ink bg-ink/5 font-semibold' : 'border-warmgray bg-paper/40';
+                        if (state.quizState.graded) {
+                            if (letter === q.ans) cls = 'border-bamboo bg-bamboo/10 text-bamboo font-bold';
+                            else if (picked) cls = 'border-vermilion bg-vermilion/10 text-vermilion';
+                        }
+                        return `<button type="button" onclick="state.quizState.answers[${q.num}]='${letter}'; renderInteractiveQuiz();" class="w-full text-left p-3 rounded-xl border text-sm transition ${cls}">${opt}</button>`;
+                    }).join('')}</div>`;
+                } else if (q.type === 'judge') {
+                    inner = `<div class="space-y-2">${q.rows.map((r, ri) => {
+                        const key = `${q.num}_${ri}`;
+                        return `<div class="p-3 rounded-xl bg-paper/50 border border-warmgray flex flex-wrap justify-between items-center gap-2 text-sm">
+                            <span>${r.label} ${r.text}</span>
+                            <div class="flex gap-1.5">${['正確','錯誤','無從判斷'].map(v => {
+                                const picked = state.quizState.answers[key] === v;
+                                let cls = picked ? 'bg-ink text-white border-ink' : 'bg-white text-stone-700 border-warmgray';
+                                if (state.quizState.graded) {
+                                    if (v === r.ans) cls = 'bg-bamboo text-white border-bamboo';
+                                    else if (picked) cls = 'bg-vermilion text-white border-vermilion';
+                                }
+                                return `<button type="button" onclick="state.quizState.answers['${key}']='${v}'; renderInteractiveQuiz();" class="px-2.5 py-1 rounded-lg border text-xs font-medium ${cls}">${v}</button>`;
+                            }).join('')}</div>
+                        </div>`;
+                    }).join('')}</div>`;
+                } else {
+                    inner = `<textarea rows="2" placeholder="輸入作答內容……" oninput="state.quizState.answers[${q.num}]=this.value" class="w-full p-3 rounded-xl border border-warmgray bg-paper/40 text-sm font-serif focus:bg-white focus:border-ink outline-none">${state.quizState.answers[q.num] || ''}</textarea>`;
+                }
+
+                let markingBox = '';
+                if (state.quizState.graded) {
+                    const isAuto = q.type === 'mcq' || q.type === 'judge';
+                    markingBox = `<div class="mt-3 p-3.5 rounded-xl bg-paper border border-warmgray text-xs space-y-2">
+                        <div class="text-stone-800 leading-relaxed"><strong class="text-bamboo">評分參考：</strong>${q.marking}</div>
+                        ${!isAuto ? `<div class="flex items-center gap-2 pt-1.5 border-t border-warmgray/70">
+                            <span class="font-semibold text-ink">自評得分（滿分 ${q.marks}）：</span>
+                            <input type="number" min="0" max="${q.marks}" value="${state.quizState.selfScores[q.num] || 0}" onchange="state.quizState.selfScores[${q.num}]=Math.max(0,Math.min(${q.marks},Number(this.value)||0)); updateQuizScoreSummary();" class="w-16 px-2 py-1 rounded border border-warmgray bg-white text-center font-bold">
+                        </div>` : ''}
+                    </div>`;
+                }
+
+                return `<div class="bg-white rounded-2xl border border-warmgray shadow-sm p-5 space-y-3">
+                    <div class="font-serif font-bold text-ink text-sm sm:text-base">${q.num}. ${q.stem} <span class="font-sans text-xs font-normal text-stone-500">（${q.marks} 分 · ${q.typeLabel}）</span></div>
+                    ${q.quote ? `<div class="quote-block px-3.5 py-2 text-sm text-ink-dark">${q.quote}</div>` : ''}
+                    ${inner}
+                    ${markingBox}
+                </div>`;
+            }).join('');
+        }
+
+        function gradeInteractiveQuiz() {
+            state.quizState.graded = true;
+            clearInterval(state.quizState.timerInterval);
+            state.quizState.timerRunning = false;
+            document.getElementById('quiz-timer-btn').textContent = '已交卷';
+            renderInteractiveQuiz();
+            const res = updateQuizScoreSummary(true);
+            document.getElementById('quiz-result-card').classList.remove('hidden');
+
+            // 保存練習紀錄
+            const hist = getStorage(STORAGE.HISTORY);
+            hist.unshift({ date: new Date().toLocaleString('zh-HK'), scope: state.currentPaper.meta.scopeText, score: res.total, max: res.max, pct: res.pct });
+            localStorage.setItem(STORAGE.HISTORY, JSON.stringify(hist.slice(0, 40)));
+            showToast(`批改完成！目前得分：${res.total} / ${res.max} 分`);
+        }
+
+        function updateQuizScoreSummary(saveWrong = false) {
+            const qs = state.currentPaper.questions;
+            let auto = 0, self = 0, max = 0;
+            const wrongList = saveWrong ? getStorage(STORAGE.WRONG) : null;
+
+            qs.forEach(q => {
+                max += q.marks;
+                if (q.type === 'mcq') {
+                    if (state.quizState.answers[q.num] === q.ans) auto += q.marks;
+                    else if (saveWrong && !wrongList.some(w => w.stem === q.stem)) wrongList.unshift({ typeLabel: q.typeLabel, source: q.sourceLabel, stem: q.stem, ans: q.ans, marking: q.marking });
+                } else if (q.type === 'judge') {
+                    q.rows.forEach((r, ri) => {
+                        if (state.quizState.answers[`${q.num}_${ri}`] === r.ans) auto += q.marksPerSub;
+                        else if (saveWrong && !wrongList.some(w => w.stem === r.text)) wrongList.unshift({ typeLabel: '判斷陳述', source: r.passage, stem: r.text, ans: r.ans, marking: r.exp });
+                    });
+                } else {
+                    self += Number(state.quizState.selfScores[q.num] || 0);
+                }
+            });
+            if (saveWrong) {
+                localStorage.setItem(STORAGE.WRONG, JSON.stringify(wrongList.slice(0, 60)));
+                updateWrongBadge();
+            }
+            const total = auto + self;
+            const pct = max ? Math.round((total / max) * 100) : 0;
+            document.getElementById('quiz-result-pct').textContent = `${pct}%`;
+            document.getElementById('quiz-result-score').textContent = `${total}/${max} 分`;
+            document.getElementById('quiz-result-detail').textContent = `客觀題自動得分：${auto} 分 ｜ 主觀題自評得分：${self} 分`;
+            document.getElementById('quiz-result-ring').style.strokeDashoffset = 326.72 - (pct / 100) * 326.72;
+            return { total, max, pct };
+        }
+
+        function toggleQuizTimer() {
+            const btn = document.getElementById('quiz-timer-btn');
+            if (state.quizState.timerRunning) {
+                clearInterval(state.quizState.timerInterval);
+                state.quizState.timerRunning = false;
+                btn.textContent = '繼續計時';
+            } else {
+                state.quizState.timerRunning = true;
+                btn.textContent = '暫停計時';
+                state.quizState.timerInterval = setInterval(() => {
+                    if (state.quizState.timerSec > 0) {
+                        state.quizState.timerSec--;
+                        const m = Math.floor(state.quizState.timerSec / 60), s = state.quizState.timerSec % 60;
+                        document.getElementById('quiz-timer-display').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+                    } else {
+                        clearInterval(state.quizState.timerInterval);
+                        gradeInteractiveQuiz();
+                    }
+                }, 1000);
+            }
+        }
+
+        /* =====================================================================
+           9. 紀錄與錯題溫習本、預設庫彈窗、分頁切換與 Toast
+           ===================================================================== */
+        function getStorage(key) { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } }
+
+        function renderHistoryTab() {
+            const hist = getStorage(STORAGE.HISTORY);
+            document.getElementById('history-list').innerHTML = hist.length
+                ? hist.map(h => `<div class="p-4 flex justify-between items-center text-sm"><div><div class="font-serif font-bold text-ink">${h.scope}</div><div class="text-xs text-stone-500">${h.date}</div></div><div class="font-bold text-bamboo">${h.score}/${h.max} 分 (${h.pct}%)</div></div>`).join('')
+                : '<div class="p-8 text-center text-sm text-stone-400">暫無練習紀錄。</div>';
+
+            const wrong = getStorage(STORAGE.WRONG);
+            document.getElementById('wrong-book-list').innerHTML = wrong.length
+                ? wrong.map(w => `<div class="p-3.5 rounded-xl border border-warmgray bg-paper/40 text-sm space-y-1"><div class="text-xs text-vermilion font-bold">${w.source} · ${w.typeLabel}</div><div class="font-medium text-stone-900">${w.stem}</div><div class="text-xs text-stone-600">參考答案：${w.marking}</div></div>`).join('')
+                : '<div class="p-6 text-center text-sm text-stone-400">目前沒有錯題紀錄。</div>';
+        }
+
+        function exportWrongBookToWord() {
+            const wrong = getStorage(STORAGE.WRONG);
+            if (!wrong.length) { showToast('錯題溫習本目前是空的！', 'warn'); return; }
+            const html = `\uFEFF<html><head><meta charset="utf-8"><style>body{font-family:"PMingLiU",serif;}</style></head><body><h1 style="text-align:center;">聖公會林裘謀中學</h1><h2 style="text-align:center;">中國語文 甲部文言範文 錯題溫習卷</h2><hr/>${wrong.map((w,i)=>`<p><strong>${i+1}. [${w.source}] ${w.stem}</strong><br/><span style="color:#333;">答案：${w.marking}</span></p>`).join('')}</body></html>`;
+            const blob = new Blob([html], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = '聖公會林裘謀中學_錯題溫習卷.doc';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            showToast('已匯出錯題溫習卷 Word！');
+        }
+
+        function clearHistory() { localStorage.removeItem(STORAGE.HISTORY); renderHistoryTab(); }
+        function clearWrongBook() { localStorage.removeItem(STORAGE.WRONG); updateWrongBadge(); renderHistoryTab(); }
+        function updateWrongBadge() {
+            const n = getStorage(STORAGE.WRONG).length;
+            const b = document.getElementById('review-badge');
+            if (n > 0) { b.textContent = n; b.classList.remove('hidden'); } else { b.classList.add('hidden'); }
+        }
+
+        function openPresetModal() { document.getElementById('preset-modal').classList.remove('hidden'); }
+        function closePresetModal() { document.getElementById('preset-modal').classList.add('hidden'); }
+        function applyPresetQuickConfig(passages, targetMarks) {
+            state.selectedPassages = passages === 'all' ? PASSAGES.map(p => p.id) : passages;
+            document.getElementById('target-score-input').value = targetMarks;
+            markConfigDirty();
+            renderPassagesGrid();
+            autoDistributeScores();
+            switchTab('config');
+        }
+
+        function switchTab(tab) {
+            ['config', 'preview', 'quiz', 'history'].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    view.classList.remove('hidden');
+                    btn.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-ink text-white transition relative';
+                } else {
+                    view.classList.add('hidden');
+                    btn.className = 'px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-stone-700 hover:bg-warmgray/60 transition relative';
+                }
+            });
+            if (tab === 'history') renderHistoryTab();
+        }
+
+        function showToast(msg, type = 'info') {
+            const c = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `${type === 'warn' ? 'bg-vermilion' : 'bg-ink'} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium animate-fade-in leading-snug`;
+            el.textContent = msg;
+            c.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+    </script>
+</body>
+</html>
