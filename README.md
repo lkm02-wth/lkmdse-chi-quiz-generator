@@ -1,1 +1,0 @@
-# lkmdse-chi-quiz-generator
