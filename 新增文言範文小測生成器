@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>墨卷 · 文言範文小測生成器 — 聖公會林裘謀中學</title>
+    <title>墨卷 · 文言範文小測生成 — 聖公會林裘謀中學</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Noto Serif TC & Noto Sans TC -->
